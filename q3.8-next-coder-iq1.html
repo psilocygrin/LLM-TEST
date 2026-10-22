@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Country Tortoise — Sunset Crossing</title>
+<style>
+  html,body{margin:0;background:#12101a;overflow:hidden}
+  .stage{display:block;margin:auto;max-width:1200px}
+  svg{display:block;width:100%;height:auto}
+
+  /* ---------- tortoise choreography ---------- */
+  .tortoise{animation:walk 26s linear infinite}
+  .torso  {animation:bob 1.3s ease-in-out infinite}
+  .stepA  {transform-box:fill-box;transform-origin:50% 0%;animation:swingA 1.3s ease-in-out infinite}
+  .stepB  {transform-box:fill-box;transform-origin:50% 0%;animation:swingB 1.3s ease-in-out infinite}
+  .head   {transform-box:fill-box;transform-origin:0% 60%;animation:sway 2.6s ease-in-out infinite}
+  .eyelid {transform-box:fill-box;transform-origin:50% 50%;animation:blink 5.2s infinite}
+
+  @keyframes walk  {from{transform:translate(-260px,540px)}to{transform:translate(1460px,540px)}}
+  @keyframes bob   {0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+  @keyframes swingA{0%{transform:rotate(13deg)}50%{transform:rotate(-13deg)}100%{transform:rotate(13deg)}}
+  @keyframes swingB{0%{transform:rotate(-13deg)}50%{transform:rotate(13deg)}100%{transform:rotate(-13deg)}}
+  @keyframes sway  {0%,100%{transform:rotate(2.5deg)}50%{transform:rotate(-2.5deg)}}
+  @keyframes blink {0%{transform:scaleY(0)}90%{transform:scaleY(0)}93%{transform:scaleY(1)}96%{transform:scaleY(0)}100%{transform:scaleY(0)}}
+
+  /* ---------- atmosphere ---------- */
+  .sunGlow{transform-box:fill-box;transform-origin:50% 50%;animation:pulse 7s ease-in-out infinite}
+  .rays   {transform-box:view-box;transform-origin:620px 330px;animation:spin 90s linear infinite}
+  .cloud1 {animation:drift 70s ease-in-out infinite alternate}
+  .cloud2 {animation:drift 55s ease-in-out infinite alternate-reverse}
+  .bird1  {animation:fly 22s linear infinite}
+  .bird2  {animation:fly 22s linear infinite;animation-delay:-9s}
+  .wing   {transform-box:fill-box;transform-origin:50% 100%;animation:flap .5s ease-in-out infinite}
+  .blade  {transform-box:fill-box;transform-origin:50% 100%;animation:swayGrass 4s ease-in-out infinite}
+  .bladeB {animation-delay:-2s}
+
+  @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes drift{from{transform:translateX(0)}to{transform:translateX(90px)}}
+  @keyframes fly{from{transform:translate(-120px,0)}to{transform:translate(1340px,-14px)}}
+  @keyframes flap{0%,100%{transform:scaleY(1)}50%{transform:scaleY(.55)}}
+  @keyframes swayGrass{0%,100%{transform:rotate(2deg)}50%{transform:rotate(-2.5deg)}}
+
+  @media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="stage">
+<svg viewBox="0 0 1200 675" role="img" aria-labelledby="t d" xmlns="http://www.w3.org/2000/svg">
+  <title id="t">A tortoise crossing a country road at sunset</title>
+  <desc id="d">Animated pseudo-3d scene: a patterned tortoise walks across a rural road while the sun sets behind rolling hills.</desc>
+
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0"   stop-color="#2a1e4e"/>
+      <stop offset=".28" stop-color="#7b3f8e"/>
+      <stop offset=".52" stop-color="#e26d5f"/>
+      <stop offset=".74" stop-color="#f9a35c"/>
+      <stop offset=".92" stop-color="#ffd483"/>
+      <stop offset="1"   stop-color="#ffe9a8"/>
+    </linearGradient>
+    <radialGradient id="sunG" cx=".5" cy=".5" r=".55">
+      <stop offset="0"  stop-color="#fffbe8"/>
+      <stop offset=".55" stop-color="#ffd166"/>
+      <stop offset="1"  stop-color="#ff8a3d"/>
+    </radialGradient>
+    <linearGradient id="hillFar"><stop offset="0" stop-color="#8d6a86"/><stop offset="1" stop-color="#6b5570"/></linearGradient>
+    <linearGradient id="hillMid"><stop offset="0" stop-color="#5d7a4f"/><stop offset="1" stop-color="#3f5a3c"/></linearGradient>
+    <linearGradient id="verge"><stop offset="0" stop-color="#4e6a3d"/><stop offset="1" stop-color="#3a5230"/></linearGradient>
+    <linearGradient id="asphalt" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0"   stop-color="#5a5460"/>
+      <stop offset=".35" stop-color="#423d4c"/>
+      <stop offset="1"   stop-color="#2e2a36"/>
+    </linearGradient>
+    <linearGradient id="grassFore"><stop offset="0" stop-color="#33502b"/><stop offset="1" stop-color="#1d3120"/></linearGradient>
+    <linearGradient id="shellG" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#a8814f"/>
+      <stop offset=".55" stop-color="#7c5c36"/>
+      <stop offset="1" stop-color="#57401f"/>
+    </linearGradient>
+    <linearGradient id="skinG" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#93a866"/>
+      <stop offset="1" stop-color="#667c47"/>
+    </linearGradient>
+    <linearGradient id="skinFar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5f7448"/>
+      <stop offset="1" stop-color="#465836"/>
+    </linearGradient>
+    <linearGradient id="cloudG" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffb28a"/><stop offset="1" stop-color="#c98ca6"/>
+    </linearGradient>
+    <radialGradient id="vign" cx=".5" cy=".45" r=".78">
+      <stop offset=".6" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1"  stop-color="#180d1f" stop-opacity=".55"/>
+    </radialGradient>
+    <filter id="soft" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="14"/>
+    </filter>
+    <filter id="shadow" x="-40%" y="-120%" width="180%" height="340%">
+      <feGaussianBlur stdDeviation="5"/>
+    </filter>
+    <clipPath id="shellClip">
+      <path d="M-62,-26 C-62,-80 62,-80 62,-26 Z"/>
+    </clipPath>
+    <path id="hex" d="M14,0 L7,12.1 L-7,12.1 L-14,0 L-7,-12.1 L7,-12.1 Z"/>
+  </defs>
+
+  <!-- sky -->
+  <rect width="1200" height="675" fill="url(#sky)"/>
+
+  <!-- sun rays + sun -->
+  <g class="rays" opacity=".16">
+    <g fill="#ffd98a">
+      <polygon points="620,330 596,-140 644,-140"/>
+      <polygon points="620,330 596,-140 644,-140" transform="rotate(30 620 330)"/>
+      <polygon points="620,330 596,-140 644,-140" transform="rotate(60 620 330)"/>
+      <polygon points="620,330 596,-140 644,-140" transform="rotate(90 620 330)"/>
+      <polygon points="620,330 596,-140 644,-140" transform="rotate(120 620 330)"/>
+      <polygon points="620,330 596,-140 644,-140" transform="rotate(150 620 330)"/>
+      <polygon points="620,330 596,-140 644,-140" transform="rotate(180 620 330)"/>
+      <polygon points="620,330 596,-140 644,-140" transform="rotate(210 620 330)"/>
+      <polygon points="620,330 596,-140 644,-140" transform="rotate(240 620 330)"/>
+      <polygon points="620,330 596,-140 644,-140" transform="rotate(270 620 330)"/>
+      <polygon points="620,330 596,-140 644,-140" transform="rotate(300 620 330)"/>
+      <polygon points="620,330 596,-140 644,-140" transform="rotate(330 620 330)"/>
+    </g>
+  </g>
+  <circle class="sunGlow" cx="620" cy="330" r="110" fill="#ffb35c" opacity=".45" filter="url(#soft)"/>
+  <circle cx="620" cy="330" r="58" fill="url(#sunG)"/>
+
+  <!-- clouds -->
+  <g class="cloud1" opacity=".85">
+    <ellipse cx="230" cy="130" rx="120" ry="20" fill="url(#cloudG)"/>
+    <ellipse cx="300" cy="112" rx="70"  ry="15" fill="url(#cloudG)"/>
+  </g>
+  <g class="cloud2" opacity=".7">
+    <ellipse cx="920" cy="190" rx="130" ry="18" fill="url(#cloudG)"/>
+    <ellipse cx="860" cy="172" rx="70"  ry="13" fill="url(#cloudG)"/>
+  </g>
+
+  <!-- birds -->
+  <g class="bird1" fill="none" stroke="#3a2a3f" stroke-width="2.5" stroke-linecap="round">
+    <g class="wing"><path d="M0,0 q7,-7 14,0 q7,-7 14,0"/></g>
+  </g>
+  <g class="bird2" transform="translate(0,-46)" fill="none" stroke="#3a2a3f" stroke-width="2" stroke-linecap="round">
+    <g class="wing"><path d="M0,0 q6,-6 12,0 q6,-6 12,0"/></g>
+  </g>
+
+  <!-- far hills -->
+  <path d="M0,372 Q150,318 320,348 T640,336 T960,342 T1200,330 L1200,440 L0,440 Z" fill="url(#hillFar)"/>
+  <!-- tree silhouettes on far ridge -->
+  <g fill="#4d3f5c" opacity=".9">
+    <circle cx="180" cy="330" r="20"/><rect x="177" y="330" width="6" height="26"/>
+    <circle cx="1040" cy="336" r="16"/><rect x="1038" y="336" width="5" height="22"/>
+    <polygon points="300,352 312,300 324,352"/><rect x="309" y="348" width="6" height="14"/>
+  </g>
+  <!-- mid hills -->
+  <path d="M0,392 Q220,352 470,378 T900,368 T1200,376 L1200,450 L0,450 Z" fill="url(#hillMid)"/>
+
+  <!-- far verge + fence -->
+  <rect x="0" y="428" width="1200" height="20" fill="url(#verge)"/>
+  <g stroke="#6d5236" stroke-width="4" fill="#6d5236">
+    <g id="fence">
+      <line x1="0" y1="404" x2="1200" y2="404"/><line x1="0" y1="420" x2="1200" y2="420"/>
+    </g>
+    <g>
+      <rect x="60"  y="392" width="7" height="36"/><rect x="220" y="392" width="7" height="36"/>
+      <rect x="380" y="392" width="7" height="36"/><rect x="540" y="392" width="7" height="36"/>
+      <rect x="700" y="392" width="7" height="36"/><rect x="860" y="392" width="7" height="36"/>
+      <rect x="1020" y="392" width="7" height="36"/><rect x="1160" y="392" width="7" height="36"/>
+    </g>
+  </g>
+  <!-- roadside wildflowers -->
+  <g>
+    <circle cx="95"  cy="436" r="3" fill="#f6d05c"/><circle cx="310" cy="434" r="3" fill="#ef7d9b"/>
+    <circle cx="640" cy="437" r="3" fill="#f6d05c"/><circle cx="905" cy="435" r="3" fill="#e8e3f5"/>
+    <circle cx="1105" cy="436" r="3" fill="#ef7d9b"/>
+  </g>
+
+  <!-- road (pseudo-3d band) -->
+  <polygon points="0,448 1200,448 1200,562 0,566" fill="url(#asphalt)"/>
+  <polygon points="0,448 1200,448 1200,454 0,455" fill="#f2ddc6" opacity=".55"/>
+  <polygon points="0,560 1200,562 1200,566 0,566" fill="#f2ddc6" opacity=".4"/>
+  <!-- centre dashes, perspective-skewed -->
+  <g fill="#e9dcae" opacity=".8">
+    <polygon points="40,498 100,498 108,506 48,506"/>
+    <polygon points="200,497 260,497 268,505 208,505"/>
+    <polygon points="360,496 420,496 428,504 368,504"/>
+    <polygon points="520,495 580,495 588,503 528,503"/>
+    <polygon points="680,494 740,494 748,502 688,502"/>
+    <polygon points="840,493 900,493 908,501 848,501"/>
+    <polygon points="1000,492 1060,492 1068,500 1008,500"/>
+  </g>
+  <!-- asphalt sheen -->
+  <polygon points="0,452 1200,452 1200,470 0,474" fill="#ffca7a" opacity=".10"/>
+
+  <!-- foreground grass -->
+  <polygon points="0,566 1200,562 1200,675 0,675" fill="url(#grassFore)"/>
+  <g fill="#27422b">
+    <path class="blade"    d="M70,570 q4,-18 10,-26 q-2,-8 -8,-4 z"/>
+    <path class="blade bladeB" d="M255,568 q-4,-20 -12,-30 q6,-6 12,2 z"/>
+    <path class="blade"    d="M470,572 q6,-16 14,-24 z"/>
+    <path class="blade bladeB" d="M760,566 q-6,-22 -16,-30 z"/>
+    <path class="blade"    d="M985,568 q5,-18 12,-26 z"/>
+    <path class="blade bladeB" d="M1140,566 q-5,-20 -12,-28 z"/>
+  </g>
+
+  <!-- ================= TORTOISE ================= -->
+  <g class="tortoise" transform="translate(480,540)">
+    <!-- contact shadow -->
+    <ellipse cx="0" cy="4" rx="78" ry="11" fill="#1c1722" opacity=".55" filter="url(#shadow)"/>
+
+    <g class="torso">
+      <!-- far legs (behind shell, darker = depth cue) -->
+      <rect class="stepB" x="-52" y="-26" width="13" height="27" rx="6.5" fill="url(#skinFar)"/>
+      <rect class="stepA" x="30"  y="-26" width="13" height="27" rx="6.5" fill="url(#skinFar)"/>
+
+      <!-- tail -->
+      <path d="M-58,-34 l-14,6 l10,10 z" fill="#465836"/>
+
+      <!-- plastron / belly -->
+      <ellipse cx="-2" cy="-18" rx="52" ry="13" fill="#4e6339"/>
+
+      <!-- head + neck -->
+      <g class="head">
+        <path d="M40,-50 q22,-4 34,-8 l4,14 q-26,6 -38,4 z" fill="url(#skinG)"/>
+        <ellipse cx="82" cy="-52" rx="17" ry="13" fill="url(#skinG)"/>
+        <path d="M72,-44 q10,4 20,-2" fill="none" stroke="#3f4f30" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="88" cy="-55" r="1.6" fill="#2b3522"/>
+        <circle cx="89" cy="-54" r="3.4" fill="#20261d"/>
+        <circle cx="90" cy="-55" r="1.1" fill="#fff" opacity=".85"/>
+        <rect class="eyelid" x="85.4" y="-57.4" width="7.2" height="7" rx="3" fill="#6d8449"/>
+        <path d="M66,-60 q10,-6 22,-4" fill="none" stroke="#a9bc85" stroke-width="2" opacity=".7"/>
+      </g>
+
+      <!-- shell dome -->
+      <path d="M-62,-26 C-62,-80 62,-80 62,-26 Z" fill="url(#shellG)"/>
+      <g clip-path="url(#shellClip)">
+        <use href="#hex" x="0"  y="-58" fill="#8f6b40" stroke="#5c4426" stroke-width="2"/>
+        <use href="#hex" x="-28" y="-46" fill="#7d5d35" stroke="#543d21" stroke-width="2"/>
+        <use href="#hex" x="28"  y="-46" fill="#846238" stroke="#543d21" stroke-width="2"/>
+        <use href="#hex" x="-24" y="-74" fill="#6e5230" stroke="#4d3819" stroke-width="2"/>
+        <use href="#hex" x="24"  y="-74" fill="#8a6640" stroke="#4d3819" stroke-width="2"/>
+        <path d="M-62,-26 L-40,-38 M62,-26 L40,-38 M-14,-26 L-8,-36 M14,-26 L8,-36"
+              stroke="#4d3819" stroke-width="2"/>
+        <path d="M-62,-26 C-62,-80 62,-80 62,-26" fill="none" stroke="#c9a15e" stroke-width="2.5" opacity=".5"/>
+      </g>
+      <!-- shell rim -->
+      <rect x="-66" y="-32" width="132" height="12" rx="6" fill="#5d4523"/>
+      <rect x="-66" y="-32" width="132" height="4"  rx="2" fill="#8a6a3e" opacity=".8"/>
+      <!-- rim highlight from the setting sun -->
+      <path d="M40,-70 C58,-62 62,-40 60,-28" fill="none" stroke="#ffd98a" stroke-width="3" opacity=".5"/>
+
+      <!-- near legs (lighter, in front = depth cue) -->
+      <rect class="stepB" x="-58" y="-27" width="14" height="28" rx="7" fill="url(#skinG)"/>
+      <rect class="stepA" x="36"  y="-27" width="14" height="28" rx="7" fill="url(#skinG)"/>
+      <g opacity=".5" fill="#4e6339">
+        <ellipse cx="-51" cy="-1" rx="8" ry="3"/><ellipse cx="43" cy="-1" rx="8" ry="3"/>
+      </g>
+    </g>
+  </g>
+
+  <!-- atmosphere overlays -->
+  <rect width="1200" height="675" fill="#ff9a4d" opacity=".07"/>
+  <rect width="1200" height="675" fill="url(#vign)"/>
+</svg>
+</div>
+</body>
+</html>
