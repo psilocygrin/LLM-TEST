@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Dog surrender directory - Omaha metro</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:Roboto,Arial,Helvetica,sans-serif;color:#202124;background:#e8eaed;overflow:hidden}
+a{color:#1a73e8;text-decoration:none}
+a:hover{text-decoration:underline}
+.topbar{position:fixed;top:0;left:0;right:0;height:64px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.2);display:flex;align-items:center;gap:16px;padding:0 18px;z-index:20}
+.hdtitle{font-size:18px;font-weight:500;color:#202124}
+.hdsub{font-size:12.5px;color:#5f6368;margin-top:2px}
+.main{position:absolute;top:64px;left:0;right:0;bottom:0;display:flex}
+.results{width:420px;min-width:420px;background:#fff;overflow-y:auto;box-shadow:2px 0 5px rgba(0,0,0,.1)}
+.results-meta{padding:14px 16px 10px;font-size:13px;color:#5f6368;border-bottom:1px solid #e8eaed;position:sticky;top:0;background:#fff;z-index:5}
+.results-meta b{color:#202124}
+.card{padding:14px 16px;border-bottom:1px solid #e8eaed;cursor:pointer;position:relative}
+.card:hover{background:#f8f9fa}
+.card.active{background:#e8f0fe;box-shadow:inset 3px 0 0 #1a73e8}
+.card .row1{display:flex;gap:10px;align-items:flex-start}
+.pin{flex:0 0 auto;width:22px;height:22px;border-radius:50% 50% 50% 0;background:#4285F4;transform:rotate(-45deg);display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,.3);margin-top:2px}
+.pin span{transform:rotate(45deg);color:#fff;font-size:11px;font-weight:700}
+.card.active .pin{background:#EA4335}
+.card .title{font-size:17px;font-weight:500;color:#1a73e8;line-height:1.3}
+.card .title:hover{text-decoration:underline}
+.distline{font-size:12.5px;color:#5f6368;margin-top:2px}
+.metaline{display:flex;gap:6px;align-items:flex-start;margin-top:6px;font-size:13.5px;color:#3c4043;line-height:1.35}
+.metaline .ico{flex:0 0 18px;text-align:center;color:#5f6368;font-size:13px}
+.metaline .muted{color:#5f6368}
+.chip{display:inline-block;font-size:10.5px;color:#5f6368;background:#f1f3f4;border-radius:4px;padding:1px 5px;margin-left:4px;vertical-align:1px}
+.badge{display:inline-block;font-size:11.5px;font-weight:600;border-radius:10px;padding:3px 9px;margin-top:8px}
+.badge.yes{background:#e6f4ea;color:#137333}
+.badge.limited{background:#fef7e0;color:#b06000}
+.badge.no{background:#fce8e6;color:#c5221f}
+.badge.unknown{background:#f1f3f4;color:#5f6368}
+.surrender{font-size:12.5px;color:#3c4043;background:#f8f9fa;border:1px solid #e8eaed;border-radius:8px;padding:8px 10px;margin-top:8px;line-height:1.45}
+.surrender b{color:#202124}
+.actions{display:flex;gap:8px;margin-top:10px}
+.btn{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;border-radius:16px;padding:7px 14px;border:1px solid #dadce0;background:#fff;color:#3c4043;cursor:pointer}
+.btn:hover{background:#f1f3f4}
+.btn.primary{background:#1a73e8;border-color:#1a73e8;color:#fff}
+.btn.primary:hover{background:#1765cc}
+.btn:disabled{opacity:.45;cursor:default}
+.empty{padding:30px 16px;color:#5f6368;font-size:14px}
+.mapwrap{flex:1;position:relative;background:#e8eaed}
+#map{position:absolute;inset:0;background:#e8eaed}
+.lpin{width:24px;height:24px;border-radius:50% 50% 50% 0;background:#4285F4;transform:rotate(-45deg);display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.45);border:2px solid #fff}
+.lpin span{transform:rotate(45deg);color:#fff;font-size:11px;font-weight:700;line-height:1}
+.lpin.act{background:#EA4335}
+.leaflet-popup-content{font-family:Roboto,Arial,sans-serif;font-size:13px;margin:10px 14px;line-height:1.45}
+.leaflet-popup-content b{font-size:14px}
+.osm-larger{position:absolute;right:10px;top:10px;background:#fff;font-size:12px;color:#1a73e8;padding:7px 12px;border-radius:4px;box-shadow:0 1px 4px rgba(0,0,0,.3);z-index:3}
+.hint{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:rgba(32,33,36,.85);color:#fff;font-size:12.5px;padding:8px 14px;border-radius:20px;z-index:4;pointer-events:none}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div>
+    <div class="hdtitle">Dog Surrender Directory &mdash; Omaha Metro</div>
+    <div class="hdsub">For giving up a German Shepherd mix &middot; data researched &amp; verified Dec 2026 &middot; unverified fields left empty &middot; map: OpenStreetMap</div>
+  </div>
+</div>
+<div class="main">
+  <aside class="results">
+    <div class="results-meta"><b id="count">0</b> results &middot; sorted by distance from Omaha &middot; German Shepherd mix surrender directory (breed-specific rescues removed)</div>    <div id="list"></div>
+  </aside>
+  <div class="mapwrap">
+    <div id="map"></div>
+    <a class="osm-larger" id="osm-larger" target="_blank" rel="noopener">View Larger Map</a>
+    <div class="hint" id="hint">Click a result to center the OpenStreetMap view on it</div>
+  </div>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+
+const DATA = [{"name": "Hands, Hearts and Paws", "address": "4828 William St (per SHARE Omaha; not found in OSM), Omaha, NE 68106", "approx": true, "city": "Omaha", "state": "NE", "phone": "(402) 556-6327", "hours": "not published (foster-based)", "website": "handsheartspaws.org", "email": "handsheartspaws@cox.net", "surrender": "yes", "surrenderDetails": "Takes dogs from 'abandonment, overbreeding, and surrenders' (FAQ); contact by phone or email - no public form", "specializations": "", "notes": "Foster-based Omaha, no central location; all breeds", "distance": 0.0, "lat": 41.2565369, "lon": -95.9345034, "directions": "https://www.google.com/maps/dir/?api=1&destination=41.2565369,-95.9345034"}, {"name": "Haven Animal Rescue Nebraska", "address": "Omaha, NE", "approx": true, "city": "Omaha", "state": "NE", "phone": "", "hours": "not published (foster-based)", "website": "havenanimalrescuenebraska.org", "email": "hello@havenanimalrescuenebraska.org", "surrender": "limited", "surrenderDetails": "Courtesy Listing only: Omaha area + vaccines current + heartworm test/preventatives + spayed/neutered; submission does not guarantee placement. Form: havenanimalrescuenebraska.org/intake-request-form", "specializations": "", "notes": "Foster-based all-breed dogs & cats; currently lists a shepherd mix - handles shepherds; contact via forms only", "distance": 0.0, "lat": 41.2565369, "lon": -95.9345034, "directions": "https://www.google.com/maps/dir/?api=1&destination=41.2565369,-95.9345034"}, {"name": "Homeward Bound in the Heartland Animal Rescue", "address": "13256 Millard Ave (main); 1436 S 17th St (IRS/GuideStar), Omaha, NE 68137", "approx": true, "city": "Omaha", "state": "NE", "phone": "(402) 706-7313", "hours": "not published (foster-based)", "website": "hbith.org", "email": "info@hbith.org", "surrender": "yes", "surrenderDetails": "Rescues from 'local residents who cannot care for their pets'; no breed/age limits ('Health, age, or breed does not matter'); call or email", "specializations": "", "notes": "Foster-based Omaha; zip conflict on Millard Ave listing (68137 vs 68139) - OSM says 68137; runs a pet food pantry", "distance": 0.0, "lat": 41.2565369, "lon": -95.9345034, "directions": "https://www.google.com/maps/dir/?api=1&destination=41.2565369,-95.9345034"}, {"name": "Midwest Dog Rescue Network", "address": "Omaha, NE", "approx": true, "city": "Omaha", "state": "NE", "phone": "(402) 867-5309", "hours": "not published (foster-based)", "website": "midwestdogrescuenetwork.com", "email": "midwestdogrescuenetwork@gmail.com", "surrender": "yes", "surrenderDetails": "Email-based: send breed/age/sex, spay-neuter status, vaccines (rabies, parvo/distemper, HW test if >6 mo), behavior with dogs/cats/kids, photos, reason. Cannot take snarling/biting dogs over 20 lbs. No fee published. Page: /general-5", "specializations": "", "notes": "All-breed & mix-breed, Nebraska-licensed; foster-based Omaha metro", "distance": 0.0, "lat": 41.2565369, "lon": -95.9345034, "directions": "https://www.google.com/maps/dir/?api=1&destination=41.2565369,-95.9345034"}, {"name": "NALA Rescue - Nebraska's Animal Loving Advocates", "address": "Omaha, NE", "approx": true, "city": "Omaha", "state": "NE", "phone": "(402) 714-6580", "hours": "not published (foster-based)", "website": "nalarescue.org", "email": "angie@nalarescue.org", "surrender": "unknown", "surrenderDetails": "No surrender page; Capital Humane Society lists NALA as a dog-surrender contact - call to confirm. Mission focus: cats and pit bulls", "specializations": "", "notes": "Foster-based Omaha; dogs listed via Petfinder; phone is Capital Humane Society directory listing", "distance": 0.0, "lat": 41.2565369, "lon": -95.9345034, "directions": "https://www.google.com/maps/dir/?api=1&destination=41.2565369,-95.9345034"}, {"name": "Heartland Rescue", "address": "18050 Bunge Ave, Council Bluffs, IA 51503", "approx": true, "city": "Council Bluffs", "state": "IA", "phone": "(712) 217-2393", "hours": "not published", "website": "heartlandrescue.org", "email": "bark@heartlandrescue.org", "surrender": "limited", "surrenderDetails": "Primarily rehomes dogs from its boarding partner (S&B Kountry Kennel) when clients can't keep them - not general public intake; application via site; call to ask", "specializations": "", "notes": "Related to S&B Kountry Kennel; currently lists a German Shepherd (Zeus) as adoptable; email from original listing (site obfuscates it)", "distance": 4.3, "lat": 41.258841, "lon": -95.8519484, "directions": "https://www.google.com/maps/dir/?api=1&destination=41.258841,-95.8519484"}, {"name": "Promise 4 Paws Dog Rescue", "address": "1027 S 3rd Street, Council Bluffs, IA 51503", "approx": false, "city": "Council Bluffs", "state": "IA", "phone": "(402) 669-3224", "hours": "not published (home-style sanctuary, not walk-in)", "website": "promise4pawsdogrescue.com", "email": "", "surrender": "limited", "surrenderDetails": "Senior/hospice dog sanctuary (~30 dogs); takes personal surrenders of senior dogs + shelter dogs; no public form/fee - use contact form or phone; capacity-limited", "specializations": "Senior dogs", "notes": "Senior-dog focus; verify eligibility for your dog by phone; phone is SHARE Iowa/Findglocal listing (not on official site); EIN 45-2562098", "distance": 4.5, "lat": 41.2521116, "lon": -95.8484617, "directions": "https://www.google.com/maps/dir/?api=1&destination=41.2521116,-95.8484617"}, {"name": "Muddy Paws Second Chance Rescue", "address": "527 Delong Ave (mailing/nonprofit address; no public facility - fosters), Council Bluffs, IA 51503", "approx": false, "city": "Council Bluffs", "state": "IA", "phone": "(402) 515-2570", "hours": "not published (foster-based)", "website": "muddypawssecondchancerescue.com", "email": "muddypaws2chancerescue@yahoo.com", "surrender": "yes", "surrenderDetails": "Options: (1) Courtesy Post - you keep the dog, they market/screen; (2) Foster/Intake if a foster is available; (3) training help to keep your dog. Form: /pet-training-and-owner-surrender; reply 24-48 hrs; no fee published. NOTE: Petfinder historically emphasized dogs <35 lbs - confirm size eligibility for a GSD", "specializations": "", "notes": "All-species now; serves IA/NE; phone is intake/emergency contact (Terri) from official site; EIN 38-3906230", "distance": 4.7, "lat": 41.2860229, "lon": -95.8523402, "directions": "https://www.google.com/maps/dir/?api=1&destination=41.2860229,-95.8523402"}, {"name": "Midlands Humane Society", "address": "1020 Railroad Ave, Suite A, Council Bluffs, IA 51503", "approx": false, "city": "Council Bluffs", "state": "IA", "phone": "(712) 396-2270", "hours": "Mon-Fri 12pm-6pm; Sat 11am-5pm; closed every 3rd Wednesday", "website": "midlandshumanesociety.org", "email": "", "surrender": "yes", "surrenderDetails": "Council Bluffs / Pottawattamie County residents only (govt ID required); managed intake by appointment - call during business hours, ~2 weeks out; $50 fee (may be reduced/forgiven); bring vet records; dogs on leash. Fax (712) 396-2290", "specializations": "", "notes": "Full-service humane society; jurisdiction-restricted; use phone for intake (no email on surrender page)", "distance": 6.6, "lat": 41.2716286, "lon": -95.8098598, "directions": "https://www.google.com/maps/dir/?api=1&destination=41.2716286,-95.8098598"}, {"name": "Nebraska Humane Society", "address": "8929 Fort Street, Omaha, NE 68134", "approx": false, "city": "Omaha", "state": "NE", "phone": "(402) 444-7800 (surrender line ext. 2262; Animal Control ext. 1)", "hours": "Surrender/urgent walk-in: Mon-Fri 12pm-7pm; Sat-Sun 10am-5pm (adoption: Mon-Fri 12-6, Sat-Sun 10-5)", "website": "nehumanesociety.org", "email": "SurrenderRequests@nehumanesociety.org", "surrender": "yes", "surrenderDetails": "Managed intake, last resort, case-by-case: must be Omaha/Sarpy County resident and have exhausted rehoming options; appointment via form (reply within 72 hrs): airtable.com/appSru1vmpRrs22ik/pagXjs2PA7QRZ4xn4/form; no fee published; emergency Animal Control pickup for sick/injured/aggressive: $50 (ext. 1)", "specializations": "", "notes": "Municipal pound for Omaha, Ralston, La Vista, Papillion, Bellevue, Gretna, Springfield + Sarpy County; stray holds 3 days (Douglas) / 5 days (Sarpy)", "distance": 6.9, "lat": 41.3054036, "lon": -96.0510863, "directions": "https://www.google.com/maps/dir/?api=1&destination=41.3054036,-96.0510863"}, {"name": "Harbor of Hope Dog Rescue", "address": "1311 Sunbury Dr (per Petfinder), Bellevue, NE 68005", "approx": false, "city": "Bellevue", "state": "NE", "phone": "(402) 913-1238", "hours": "By appointment (per Petfinder)", "website": "harborofhopedogrescue.org", "email": "HarborOfHopeDogRescue@gmail.com", "surrender": "unknown", "surrenderDetails": "Cannot verify - website compromised (spam content) as of Dec 2026; call (402) 913-1238", "specializations": "", "notes": "WARNING: official site currently hijacked/spam; org still listed on Petfinder/GuideStar (EIN 84-2964717)", "distance": 7.7, "lat": 41.1455337, "lon": -95.922316, "directions": "https://www.google.com/maps/dir/?api=1&destination=41.1455337,-95.922316"}, {"name": "Town and Country Animal Rescue", "address": "14110 S 84th Street, Papillion, NE 68046", "approx": false, "city": "Papillion", "state": "NE", "phone": "(402) 339-5355", "hours": "Mon closed; Tue-Sat 12pm-4pm; Sun closed (official site; Petfinder conflicts - official wins)", "website": "townandcountryanimalrescue.org", "email": "tchspapillion@gmail.com", "surrender": "yes", "surrenderDetails": "Surrender waitlist often 2-3+ weeks; at max capacity; form: petstablished.com/petlover/general_form/40586; no fee published", "specializations": "", "notes": "Serves all of Nebraska; no-time-limit shelter; new dog kennel under construction (2026)", "distance": 12.1, "lat": 41.1013341, "lon": -96.0436014, "directions": "https://www.google.com/maps/dir/?api=1&destination=41.1013341,-96.0436014"}, {"name": "Heartland German Shepherd Rescue (HUGS)", "address": "PO Box 652 (mailing; foster-based), Gretna, NE 68028", "approx": true, "city": "Gretna", "state": "NE", "phone": "(402) 203-7616", "hours": "not published (foster-based)", "website": "heartlandgsrescue.org", "email": "heartlandgsrescue@gmail.com", "surrender": "yes", "surrenderDetails": "Email first - high surrender volume, replies not guaranteed (24-48 hrs); purebred GSDs primarily, also herding/shepherd mixes as space allows", "specializations": "German Shepherd; shepherd/herding mixes", "notes": "Best match for a German Shepherd mix; Omaha-Lincoln area (~300-mi adoption radius); foster-based; phone is Share Omaha listing (site publishes email only)", "distance": 17.5, "lat": 41.1469269, "lon": -96.2390053, "directions": "https://www.google.com/maps/dir/?api=1&destination=41.1469269,-96.2390053"}, {"name": "Friends of the Jeanette Hunt Animal Shelter", "address": "147 S 4th St, Blair, NE 68008", "approx": false, "city": "Blair", "state": "NE", "phone": "(402) 533-2743 (shelter); (402) 426-4747 (city animal control)", "hours": "Mon-Sat 9am-6pm; Sun closed (City of Blair; Petfinder/Adoptapet list different hours - call to confirm)", "website": "blairanimalshelter.org", "email": "rachelpreissler@blairanimalshelter.org", "surrender": "yes", "surrenderDetails": "Subject to space; surrender form: petstablished.com/petlover/general_form/52188; serves Washington County, NE", "specializations": "", "notes": "Managed by City of Blair; dogs & cats; limited boarding", "distance": 22.0, "lat": 41.5432726, "lon": -96.1170852, "directions": "https://www.google.com/maps/dir/?api=1&destination=41.5432726,-96.1170852"}, {"name": "FurEver Home, Inc.", "address": "925 West 6th Street, Fremont, NE 68025", "approx": false, "city": "Fremont", "state": "NE", "phone": "(402) 979-8800 (voicemail only)", "hours": "Mon-Fri 8am-8pm; Sat 8am-3pm; Sun 8am-12pm", "website": "fetchingfureverhomes.org", "email": "fetchingfureverhomes@gmail.com", "surrender": "yes", "surrenderDetails": "Owner Surrender application required (incomplete apps not considered): docs.google.com/forms/d/e/1FAIpQLSdpg6hBxhh2aAJrohz7vK2SHlkLR6vKo-jdRx9SyWsxt4ZG9w/viewform ; also Owner Assistance (keep pet) form; no fee published", "specializations": "", "notes": "Dog-focused rescue; Fremont animal-control partner", "distance": 32.2, "lat": 41.4350088, "lon": -96.5080058, "directions": "https://www.google.com/maps/dir/?api=1&destination=41.4350088,-96.5080058"}, {"name": "Saunders County Lost Pets", "address": "226 W 5th Street, Wahoo, NE 68066", "approx": false, "city": "Wahoo", "state": "NE", "phone": "(402) 432-2814; alt (402) 277-7056", "hours": "No public walk-in hours - adoptions by appointment; staff on-site daily", "website": "saunderscountylostpets.com", "email": "sclprescue@gmail.com", "surrender": "unknown", "surrenderDetails": "Owner-surrender policy not published - takes strays (5-day hold) and adopts out; call (402) 432-2814 to ask", "specializations": "", "notes": "Volunteer-run no-kill; also boarding/grooming/daycare; serves Saunders County area", "distance": 36.0, "lat": 41.2100594, "lon": -96.6236095, "directions": "https://www.google.com/maps/dir/?api=1&destination=41.2100594,-96.6236095"}, {"name": "Big Red Rescue of the Heartland", "address": "2840 S 70th St #7, Lincoln, NE 68506", "approx": false, "city": "Lincoln", "state": "NE", "phone": "(402) 709-5515", "hours": "By appointment only", "website": "bigredrescue.com", "email": "cj@bigredrescue.com", "surrender": "unknown", "surrenderDetails": "Not published on site - call (402) 709-5515 to ask about owner surrender", "specializations": "", "notes": "Small all-breed rescue; listed as Lincoln (previously recorded as Omaha); visits by appointment", "distance": 48.6, "lat": 40.7836638, "lon": -96.6238183, "directions": "https://www.google.com/maps/dir/?api=1&destination=40.7836638,-96.6238183"}, {"name": "Brave Animal Rescue", "address": "PO Box 21864 (mailing; no public facility), Lincoln, NE 68542", "approx": true, "city": "Lincoln", "state": "NE", "phone": "", "hours": "not published (foster-based)", "website": "brave-animal-rescue.org", "email": "braveanimalrescue@gmail.com", "surrender": "yes", "surrenderDetails": "Limited intake - surrender page directs owners to resources + email inquiry; no dedicated form", "specializations": "", "notes": "Foster-based, all-breed; mailing PO Box in Lincoln (previously recorded as Omaha)", "distance": 50.8, "lat": 40.8088861, "lon": -96.7077751, "directions": "https://www.google.com/maps/dir/?api=1&destination=40.8088861,-96.7077751"}, {"name": "Dolly's Legacy Animal Rescue", "address": "PO Box 23122, Lincoln, NE 68542", "approx": true, "city": "Lincoln", "state": "NE", "phone": "", "hours": "not published (foster-based)", "website": "dollyslegacyanimalrescue.org", "email": "DollysLegacyAdoptions@gmail.com", "surrender": "no", "surrenderDetails": "Does not take owner surrenders - offers rehoming resources (dollyslegacyanimalrescue.org/rehome/)", "specializations": "", "notes": "Foster-based Lincoln; all-breed dogs & cats; site's About page currently contains SEO spam - ignore third-party links there; email from original listing, not re-confirmed", "distance": 50.8, "lat": 40.8088861, "lon": -96.7077751, "directions": "https://www.google.com/maps/dir/?api=1&destination=40.8088861,-96.7077751"}, {"name": "Midwest Misfits Animal Rescue", "address": "Lincoln, NE", "approx": true, "city": "Lincoln", "state": "NE", "phone": "", "hours": "not published (site down)", "website": "midwestmisfits.org (currently unreachable)", "email": "midwestmisfitstrescue@gmail.com", "surrender": "no", "surrenderDetails": "No - 'We do not accept owner surrender dogs as we do not have a physical shelter location.' (official contact page, Wayback capture 2025-11-11)", "specializations": "", "notes": "Website currently unreachable (Wayback captures exist); listed under Lincoln in MDRN directory; also branded 'The Phoenix Effect'", "distance": 50.8, "lat": 40.8088861, "lon": -96.7077751, "directions": "https://www.google.com/maps/dir/?api=1&destination=40.8088861,-96.7077751"}, {"name": "Nebraska No Kill Canine Rescue", "address": "PO Box 6295, Lincoln, NE 68506", "approx": true, "city": "Lincoln", "state": "NE", "phone": "(402) 435-3394", "hours": "not published (foster-based; staff work from home)", "website": "nebraskanokill.org", "email": "info@nebraskanokill.org", "surrender": "limited", "surrenderDetails": "Foster-based, cannot take immediately - email info@nebraskanokill.org with your phone number and best call times; reply ~2 days; capacity-dependent. Rehoming resources: /resources", "specializations": "", "notes": "All-breed; no facility; phone is third-party listing (VolunteerLNK etc.), not on official site - verify before relying", "distance": 50.8, "lat": 40.8088861, "lon": -96.7077751, "directions": "https://www.google.com/maps/dir/?api=1&destination=40.8088861,-96.7077751"}, {"name": "Rescue Theory", "address": "Lincoln, NE", "approx": true, "city": "Lincoln", "state": "NE", "phone": "", "hours": "not published (foster-based)", "website": "rescuetheory.com", "email": "info@rescuetheory.com", "surrender": "yes", "surrenderDetails": "Surrender Form required - they do not respond to surrender emails without a completed form (linked from rescuetheory.com/needing-help). Goal: keep pets with families first; help rehome when resources exhausted", "specializations": "", "notes": "Dogs & cats; foster-based Lincoln; 'data based animal rescue'", "distance": 50.8, "lat": 40.8088861, "lon": -96.7077751, "directions": "https://www.google.com/maps/dir/?api=1&destination=40.8088861,-96.7077751"}, {"name": "Revolution Rescue", "address": "Lincoln, NE", "approx": true, "city": "Lincoln", "state": "NE", "phone": "(402) 430-6627", "hours": "not published (foster-based)", "website": "revolutionrescue.com", "email": "info@revolutionrescue.com", "surrender": "unknown", "surrenderDetails": "No published owner-surrender program - acquires dogs via shelter pulls; Capital Humane Society links their contact form for surrender inquiries", "specializations": "", "notes": "All-breed dogs & cats, foster-based Lincoln; official contact = web form only; phone/address/email are third-party listings (GuideStar 935 S 31st St, Chewy, Adoptapet) - not on official site", "distance": 50.8, "lat": 40.8088861, "lon": -96.7077751, "directions": "https://www.google.com/maps/dir/?api=1&destination=40.8088861,-96.7077751"}, {"name": "Second Chance Pups", "address": "PO Box 6092, Lincoln, NE 68506", "approx": true, "city": "Lincoln", "state": "NE", "phone": "(402) 882-3647", "hours": "not published", "website": "secondchancepups.com", "email": "info@secondchancepups.com", "surrender": "no", "surrenderDetails": "No public owner intake - prison partnership program (Nebraska State Penitentiary); dogs pulled from shelters/rescues", "specializations": "", "notes": "Not a general public surrender option", "distance": 50.8, "lat": 40.8088861, "lon": -96.7077751, "directions": "https://www.google.com/maps/dir/?api=1&destination=40.8088861,-96.7077751"}, {"name": "The Phoenix Remix Animal Rescue", "address": "Lincoln, NE 68510", "approx": true, "city": "Lincoln", "state": "NE", "phone": "(402) 413-8763", "hours": "'Rescue is 24 hours a day, 7 days a week' (as stated on contact page)", "website": "thephoenixremixrescue.com", "email": "thephoenixremixanimalrescue@gmail.com", "surrender": "unknown", "surrenderDetails": "No owner-surrender page found - pulls from Midwest kill shelters; contact form for foster/adopt/general inquiries", "specializations": "", "notes": "Volunteer rescue, dogs/cats; Lincoln (zip per Adoptapet); phone/email are Adoptapet listings - not on official site", "distance": 50.8, "lat": 40.8088861, "lon": -96.7077751, "directions": "https://www.google.com/maps/dir/?api=1&destination=40.8088861,-96.7077751"}, {"name": "Capital Humane Society", "address": "2320 Park Boulevard (Admissions & Assessment - surrenders); 6500 S 70th Street (Pieloch Adoption Center), Lincoln, NE 68502", "approx": false, "city": "Lincoln", "state": "NE", "phone": "(402) 441-4488 ext. 2 (Admissions); (402) 473-5364 (Pet Retention)", "hours": "Admissions: Mon-Fri 11am-6pm; Sat-Sun 12pm-4pm (Pieloch: Mon closed; Tue-Fri 11:30am-7pm; Sat-Sun 12-5pm)", "website": "capitalhumanesociety.org", "email": "office@capitalhumanesociety.org", "surrender": "yes", "surrenderDetails": "ALL surrenders by appointment - 'ACCEPTING OWNED PETS BY APPOINTMENT ONLY'; capacity may pause non-emergency intake - call for waitlist; no required fee, recommended donation adult dogs $100; bring vet records. Forms: docs.google.com/forms/d/e/1FAIpQLSf2tyCo9zRnA7UmPtQnLTXZkdOjEBsY_bL_g8p3DqIaLmaaaA/viewform ; Dog Surrender Questionnaire PDF; rehoming portal: webapps.capitalhumanesociety.org/rehoming/submit/", "specializations": "", "notes": "~50 mi from Omaha; open admission with appointment; EIN 47-0376622; map pin = Admissions (surrender point)", "distance": 51.9, "lat": 40.789643, "lon": -96.7148468, "directions": "https://www.google.com/maps/dir/?api=1&destination=40.789643,-96.7148468"}];
+const listEl = document.getElementById('list');
+const countEl = document.getElementById('count');
+const larger = document.getElementById('osm-larger');
+const hint = document.getElementById('hint');
+let active = -1;
+
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function badgeClass(s){return s==='yes'?'yes':s==='limited'?'limited':s==='no'?'no':'unknown';}
+function badgeText(s){return s==='yes'?'Accepts owner surrender':s==='limited'?'Limited intake':s==='no'?'No owner surrender':'Call to confirm surrender';}
+function siteLink(w){ if(!w) return ''; const clean=w.replace(/^https?:\/\//,'').replace(/\/$/,''); return '<a href="https://'+esc(w.replace(/^https?:\/\//,'').replace(/\/$/,''))+'" target="_blank" rel="noopener">'+esc(clean)+'</a>'; }
+
+const map = L.map('map', {zoomControl: true});
+L.tileLayer('https://tile.openstreetmap.de/{z}/{x}/{y}.png', {
+  maxZoom: 19,
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+}).addTo(map);
+map.fitBounds(L.latLngBounds(DATA.map(d => [d.lat, d.lon])).pad(0.12));
+larger.href = 'https://www.openstreetmap.org/#map=9/41.26/-95.93';
+
+function pinIcon(n, act){
+  return L.divIcon({className: '', html: '<div class="lpin' + (act ? ' act' : '') + '"><span>' + n + '</span></div>',
+    iconSize: [24, 24], iconAnchor: [12, 24], popupAnchor: [0, -26]});
+}
+const markers = DATA.map((d, i) => {
+  const m = L.marker([d.lat, d.lon], {icon: pinIcon(i + 1, false)}).addTo(map);
+  m.bindPopup('<b>' + esc(d.name) + '</b><br>' + esc(d.address) +
+    (d.approx ? ' <i>(approx. location)</i>' : '') +
+    '<br><a href="' + d.directions + '" target="_blank" rel="noopener">Open directions in Google Maps</a>');
+  m.on('click', () => select(i));
+  return m;
+});
+
+function render(){
+  listEl.innerHTML = '';
+  let n = 0;
+  DATA.forEach((d,i)=>{
+    n++;
+    const div = document.createElement('div');
+    div.className = 'card' + (active===i?' active':'');
+    div.dataset.i = i;
+    const approx = d.approx ? '<span class="chip">approximate location</span>' : '';
+    const spec = d.specializations ? '<div class="metaline"><span class="ico">&#128062;</span><span>'+esc(d.specializations)+'</span></div>' : '';
+    const phone = d.phone ? '<div class="metaline"><span class="ico">&#9742;</span><span>'+esc(d.phone)+'</span></div>' : '';
+    const web = d.website ? '<div class="metaline"><span class="ico">&#127760;</span><span>'+siteLink(d.website)+'</span></div>' : '';
+    const mail = d.email ? '<div class="metaline"><span class="ico">&#9993;</span><span>'+esc(d.email)+'</span></div>' : '';
+    div.innerHTML =
+      '<div class="row1"><div class="pin"><span>'+(i+1)+'</span></div><div style="flex:1">'+
+      '<div class="title">'+esc(d.name)+'</div>'+
+      '<div class="distline">'+d.distance+' mi from Omaha</div>'+
+      '<div class="metaline"><span class="ico">&#128205;</span><span>'+esc(d.address)+approx+'</span></div>'+
+      '<div class="metaline"><span class="ico">&#128336;</span><span>'+esc(d.hours)+'</span></div>'+
+      phone+web+mail+spec+
+      '<span class="badge '+badgeClass(d.surrender)+'">'+badgeText(d.surrender)+'</span>'+
+      '<div class="surrender"><b>Surrender:</b> '+esc(d.surrenderDetails)+'</div>'+
+      (d.notes?'<div class="surrender" style="background:#fff"><b>Notes:</b> '+esc(d.notes)+'</div>':'')+
+      '<div class="actions">'+
+      '<a class="btn primary" href="'+d.directions+'" target="_blank" rel="noopener">&#10148; Directions</a>'+
+      (d.website?'<a class="btn" href="https://'+esc(d.website.replace(/^https?:\/\//,'').replace(/\/$/,''))+'" target="_blank" rel="noopener">Website</a>':'')+
+      (d.phone?'<a class="btn" href="tel:'+esc(d.phone.replace(/[^0-9+]/g,'').split(';')[0])+'">Call</a>':'')+
+      '</div>'+
+      '</div></div>';
+    div.addEventListener('click', e=>{
+      if(e.target.closest('a')||e.target.closest('button')) return;
+      select(i);
+    });
+    listEl.appendChild(div);
+  });
+  countEl.textContent = n;
+  if(n===0) listEl.innerHTML = '<div class="empty">No results.</div>';
+}
+
+function select(i){
+  active = i;
+  const d = DATA[i];
+  const zoom = d.approx ? 12 : 15;
+  map.setView([d.lat, d.lon], zoom, {animate: true});
+  markers.forEach((m, j) => m.setIcon(pinIcon(j + 1, j === i)));
+  markers[i].openPopup();
+  larger.href = 'https://www.openstreetmap.org/#map=' + zoom + '/' + d.lat + '/' + d.lon;
+  hint.style.display = 'none';
+  render();
+  const el = listEl.querySelector('.card.active');
+  if(el) el.scrollIntoView({block:'nearest',behavior:'smooth'});
+}
+
+render();
+
+</script>
+</body>
+</html>
