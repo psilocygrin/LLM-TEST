@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Dog training directory - Omaha metro</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:Roboto,Arial,Helvetica,sans-serif;color:#202124;background:#e8eaed;overflow:hidden}
+a{color:#1a73e8;text-decoration:none}
+a:hover{text-decoration:underline}
+.topbar{position:fixed;top:0;left:0;right:0;height:64px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.2);display:flex;align-items:center;gap:16px;padding:0 18px;z-index:20}
+.hdtitle{font-size:18px;font-weight:500;color:#202124}
+.hdsub{font-size:12.5px;color:#5f6368;margin-top:2px}
+.main{position:absolute;top:64px;left:0;right:0;bottom:0;display:flex}
+.results{width:420px;min-width:420px;background:#fff;overflow-y:auto;box-shadow:2px 0 5px rgba(0,0,0,.1)}
+.results-meta{padding:14px 16px 10px;font-size:13px;color:#5f6368;border-bottom:1px solid #e8eaed;position:sticky;top:0;background:#fff;z-index:5}
+.results-meta b{color:#202124}
+.card{padding:14px 16px;border-bottom:1px solid #e8eaed;cursor:pointer;position:relative}
+.card:hover{background:#f8f9fa}
+.card.active{background:#e8f0fe;box-shadow:inset 3px 0 0 #1a73e8}
+.card .row1{display:flex;gap:10px;align-items:flex-start}
+.pin{flex:0 0 auto;width:22px;height:22px;border-radius:50% 50% 50% 0;background:#4285F4;transform:rotate(-45deg);display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,.3);margin-top:2px}
+.pin span{transform:rotate(45deg);color:#fff;font-size:11px;font-weight:700}
+.card.active .pin{background:#EA4335}
+.card .title{font-size:17px;font-weight:500;color:#1a73e8;line-height:1.3}
+.card .title:hover{text-decoration:underline}
+.distline{font-size:12.5px;color:#5f6368;margin-top:2px}
+.metaline{display:flex;gap:6px;align-items:flex-start;margin-top:6px;font-size:13.5px;color:#3c4043;line-height:1.35}
+.metaline .ico{flex:0 0 18px;text-align:center;color:#5f6368;font-size:13px}
+.metaline .muted{color:#5f6368}
+.chip{display:inline-block;font-size:10.5px;color:#5f6368;background:#f1f3f4;border-radius:4px;padding:1px 5px;margin-left:4px;vertical-align:1px}
+.badge{display:inline-block;font-size:11.5px;font-weight:600;border-radius:10px;padding:3px 9px;margin-top:8px}
+.badge.yes{background:#e6f4ea;color:#137333}
+.badge.limited{background:#fef7e0;color:#b06000}
+.badge.no{background:#fce8e6;color:#c5221f}
+.badge.unknown{background:#f1f3f4;color:#5f6368}
+.infobox{font-size:12.5px;color:#3c4043;background:#f8f9fa;border:1px solid #e8eaed;border-radius:8px;padding:8px 10px;margin-top:8px;line-height:1.45}
+.infobox b{color:#202124}
+.actions{display:flex;gap:8px;margin-top:10px}
+.btn{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;border-radius:16px;padding:7px 14px;border:1px solid #dadce0;background:#fff;color:#3c4043;cursor:pointer}
+.btn:hover{background:#f1f3f4}
+.btn.primary{background:#1a73e8;border-color:#1a73e8;color:#fff}
+.btn.primary:hover{background:#1765cc}
+.empty{padding:30px 16px;color:#5f6368;font-size:14px}
+.mapwrap{flex:1;position:relative;background:#e8eaed}
+#map{position:absolute;inset:0;background:#e8eaed}
+.lpin{width:24px;height:24px;border-radius:50% 50% 50% 0;background:#4285F4;transform:rotate(-45deg);display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.45);border:2px solid #fff}
+.lpin span{transform:rotate(45deg);color:#fff;font-size:11px;font-weight:700;line-height:1}
+.lpin.act{background:#EA4335}
+.leaflet-popup-content{font-family:Roboto,Arial,sans-serif;font-size:13px;margin:10px 14px;line-height:1.45}
+.leaflet-popup-content b{font-size:14px}
+.osm-larger{position:absolute;right:10px;top:10px;background:#fff;font-size:12px;color:#1a73e8;padding:7px 12px;border-radius:4px;box-shadow:0 1px 4px rgba(0,0,0,.3);z-index:3}
+.hint{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:rgba(32,33,36,.85);color:#fff;font-size:12.5px;padding:8px 14px;border-radius:20px;z-index:4;pointer-events:none}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div>
+    <div class="hdtitle">Dog Training &amp; Behavior Directory &mdash; Omaha Metro</div>
+    <div class="hdsub">Reactivity retraining after a dog-dog incident &middot; data researched &amp; verified Dec 2026 &middot; unverified fields left empty &middot; map: OpenStreetMap</div>
+  </div>
+</div>
+<div class="main">
+  <aside class="results">
+    <div class="results-meta"><b id="count">0</b> results &middot; sorted by distance from Omaha &middot; trainers &amp; behavior-support only (vets, groomers, daycares excluded)</div>
+    <div id="list"></div>
+  </aside>
+  <div class="mapwrap">
+    <div id="map"></div>
+    <a class="osm-larger" id="osm-larger" target="_blank" rel="noopener">View Larger Map</a>
+    <div class="hint" id="hint">Click a result to center the OpenStreetMap view on it</div>
+  </div>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+
+const DATA = [{"name": "Dog On It Training and Rehabilitation", "address": "Omaha, NE", "approx": true, "rating": "4.9", "reviews": "48", "city": "Omaha", "state": "NE", "phone": "(402) 578-1079", "hours": "not published (Google 'Open 24 hours' uncorroborated)", "website": "dogonitomaha.com", "formats": "Private in-home lessons; board & train 2-3 wks (trainer's home); day training; boarding for training clients", "behavior": "yes - leash reactivity, anxiety, fearfulness, dog aggression; e-collar training offered in certain cases", "credentials": "none listed (owner Diana: psychology degree w/ animal behavior emphasis)", "notes": "Solo practitioner; mobile by appointment, no public address - pin at Omaha centroid (approx); serves Omaha/Council Bluffs/Lincoln/Iowa; flag: e-collar work for fear/anxiety/aggression cases", "distance": 0.3, "lat": 41.2587459, "lon": -95.9383758, "directions": "https://www.google.com/maps/dir/?api=1&destination=41.2587459,-95.9383758"}, {"name": "Always Faithful Dog Training of Omaha NE", "address": "Omaha, NE", "approx": true, "rating": "5.0", "reviews": "97", "city": "Omaha", "state": "NE", "phone": "(531) 201-8627", "hours": "By appointment ('suit your schedule')", "website": "www.alwaysfaithfuldogs.com/omaha", "formats": "Private in-home packages: Puppy $200 / Beginner $500 / Intermediate $900 / Pro $1200 / Behavior Modification - call for price / Therapy Dog $1500", "behavior": "yes - Behavior Modification Package covers aggression, resource guarding, separation anxiety; FAQ: fear, overprotectiveness", "credentials": "AFDT + IDTA certification (franchise claim); local trainer Pam - Level 5 IDTA", "notes": "Mobile across metro (Papillion, Elkhorn, Bellevue, Gretna, Millard, Blair, Fremont...) - pin at Omaha centroid (approx); flag: explicitly no treats/clickers ('leadership/pack-leader' method) - may conflict with reward-based reactivity rehab; veteran-owned franchise", "distance": 0.3, "lat": 41.2587459, "lon": -95.9383758, "directions": "https://www.google.com/maps/dir/?api=1&destination=41.2587459,-95.9383758"}, {"name": "Double Rainbow Dog Training LLC", "address": "Omaha, NE", "approx": true, "rating": "5.0", "reviews": "54", "city": "Omaha", "state": "NE", "phone": "(402) 965-1717", "hours": "By appointment (no hours published)", "website": "doublerainbowdogtraining.com", "formats": "Private 1-hr sessions (1/3/5-session packs); in-home; Zoom sessions for outside Omaha", "behavior": "yes - Level 1 reactivity (barking/growling/lunging at dogs, people, cars); Level 2 aggression incl. dogs that have snapped/bit another animal; specialty: fearful, reactive and 'aggressive' dogs", "credentials": "CBCC-KA (Certified Behavior Consultant-Canine); Fear Free Certified; Fear Free Shelter Certified", "notes": "Sole practitioner Christina Ferency (18 yrs animal welfare, former shelter behavior-department lead); force-free/fear-free - strongest stated behavior credentials for a dog-dog bite-history case; free phone consult; no published address/hours - pin approx", "distance": 0.3, "lat": 41.2587459, "lon": -95.9383758, "directions": "https://www.google.com/maps/dir/?api=1&destination=41.2587459,-95.9383758"}, {"name": "Dillon's Dog Training, LLC", "address": "Omaha, NE", "approx": true, "rating": "4.8", "reviews": "53", "city": "Omaha", "state": "NE", "phone": "(402) 517-8892", "hours": "not published on site", "website": "dillonsdogtraining.com", "formats": "Remote/online obedience sessions; service-dog training; puppy classes; in-home per LinkedIn", "behavior": "not stated on own site (obedience 'for any issue'); third-party state listing mentions aggression management - not on official site", "credentials": "USADT certified member (third-party directory)", "notes": "No street address on site; site pivots to service dogs (diabetic/seizure/PTSD alert); conflicting third-party addresses (3002 N 131st vs 5058 S 107th) unverified - not used; free consult; pin at Omaha centroid (approx)", "distance": 0.3, "lat": 41.2587459, "lon": -95.9383758, "directions": "https://www.google.com/maps/dir/?api=1&destination=41.2587459,-95.9383758"}, {"name": "Outlaws K9 Training", "address": "Omaha, NE", "approx": true, "rating": "5.0", "reviews": "11", "city": "Omaha", "state": "NE", "phone": "(402) 207-8553", "hours": "not published on site", "website": "outlawsk9training.com", "formats": "Private in-home lessons; packages with solo 'outlaw sessions'; free virtual consult", "behavior": "yes - Golden Outlaw 12-week package recommended for dogs with reactivity, aggression, fearfulness; head trainer specializes in reactivity", "credentials": "ABC-DT (Animal Behavior College); AKC CGC evaluator", "notes": "Mobile by appointment, no public address - pin at Omaha centroid (approx); LIMA/positive methods stated; small review base (11)", "distance": 0.3, "lat": 41.2587459, "lon": -95.9383758, "directions": "https://www.google.com/maps/dir/?api=1&destination=41.2587459,-95.9383758"}, {"name": "Pawsitive Impact", "address": "Omaha, NE", "approx": true, "rating": "5.0", "reviews": "9", "city": "Omaha", "state": "NE", "phone": "(402) 230-7151", "hours": "Mon-Fri 10 AM-8 PM (contact page)", "website": "www.pawsitiveimpact.dog", "formats": "Private in-home sessions; board & train; boarding; consultations", "behavior": "yes - dedicated Behavior modification program for dogs 'labeled aggressive, reactive'; reactivity barking at people/other dogs; fighting with resident dogs; separation anxiety", "credentials": "CPDT-KA; KPA Dog Trainer Foundations; Michael Shikashio Aggression in Dogs Master Course; L.E.G.S./Family Dog Mediation", "notes": "Force-free/positive-reinforcement only (stated); founded 2022; strong match for dog-dog reactivity; in-home, no public address - pin at Omaha centroid (approx)", "distance": 0.3, "lat": 41.2587459, "lon": -95.9383758, "directions": "https://www.google.com/maps/dir/?api=1&destination=41.2587459,-95.9383758"}, {"name": "Dog Gone Problems", "address": "631 S 70th St (per official site schema), Omaha, NE 68106", "approx": false, "rating": "4.9", "reviews": "432", "city": "Omaha", "state": "NE", "phone": "(402) 814-3647", "hours": "Mon-Fri 6:15 AM-9 PM; Sat-Sun 10 AM-5 PM", "website": "www.doggoneproblems.com", "formats": "In-home private lessons; puppy & adult group classes; low-volume daycare", "behavior": "yes - dog & human aggression, food guarding, separation anxiety, fearful dogs (site dog-behavior-omaha page)", "credentials": "Staff titled Dog Behavior Consultants/Experts (no CPDT/IAABC listed)", "notes": "Force-free/positive-only; address MISMATCH: Google lists 13483 W Center Rd vs official-site schema 631 S 70th St - verify by phone; Google 'Open 24 hours' vs published hours; also operates in Los Angeles; training by appointment in-home", "distance": 4.5, "lat": 41.2543622, "lon": -96.020895, "directions": "https://www.google.com/maps/dir/?api=1&destination=41.2543622,-96.020895"}, {"name": "Petco Dog Training (Dodge)", "address": "7110 Dodge St, Omaha, NE 68132", "approx": false, "rating": "3.9", "reviews": "12", "city": "Omaha", "state": "NE", "phone": "(402) 551-0885", "hours": "Sun 10 AM-8 PM; Mon-Sat 9 AM-9 PM", "website": "stores.petco.com/training/ne/omaha", "formats": "Group classes (6-wk, max 4 dogs); private 45-min lessons; in-store", "behavior": "not stated - FAQ: trainers 'experienced in handling various behavioral challenges', discuss issues with trainer; no explicit program", "credentials": "in-store trainers", "notes": "Store #646; positive-reinforcement program per site; big-box in-store classes", "distance": 4.6, "lat": 41.2601639, "lon": -96.022906, "directions": "https://www.google.com/maps/dir/?api=1&destination=41.2601639,-96.022906"}, {"name": "PetSmart Dog Training (72nd St)", "address": "715 S 72nd St, Omaha, NE 68114", "approx": false, "rating": "5.0", "reviews": "2", "city": "Omaha", "state": "NE", "phone": "(402) 393-3225", "hours": "Sun 10 AM-7 PM; Mon-Sat 9 AM-9 PM", "website": "stores.petsmart.com/ne/omaha/central-omaha/dog-training", "formats": "Group classes + private classes; in-store", "behavior": "not stated - private classes 'address your dog's unique needs'; no explicit reactivity/fear/aggression program", "credentials": "'Accredited Pet Trainers' (in-house)", "notes": "Store #247; training confirmed as a service at this location; big-box in-store classes", "distance": 4.6, "lat": 41.2532877, "lon": -96.0230341, "directions": "https://www.google.com/maps/dir/?api=1&destination=41.2532877,-96.0230341"}, {"name": "Bonafide Dog Academy", "address": "960 S 72nd St, Omaha, NE 68114", "approx": false, "rating": "4.5", "reviews": "66", "city": "Omaha", "state": "NE", "phone": "(402) 250-9452", "hours": "Day Academy drop-off 7-9 AM, pick-up 4-6 PM; building closed 9 AM-4 PM; class times vary by calendar", "website": "www.bonafidedogacademy.com", "formats": "Private lessons; group classes (puppy/adult); puppy board & train; daycare with 1-1 training", "behavior": "not stated - site mentions generic 'behavior challenges' only, no explicit reactivity/fear/aggression work", "credentials": "staff CPDT-KA and ABCDT certified; AKC CGC/STAR evaluators", "notes": "Large 15k sq ft facility, daycare-centric (~75% of dogs in Day Academy); hosts Macke Institute (canine PT) inside - PT only, no training/behavior services", "distance": 4.7, "lat": 41.2501938, "lon": -96.0240536, "directions": "https://www.google.com/maps/dir/?api=1&destination=41.2501938,-96.0240536"}, {"name": "PetSmart Dog Training (Council Bluffs)", "address": "815 McDermott St, Council Bluffs, IA 51501", "approx": false, "rating": "5.0", "reviews": "4", "city": "Council Bluffs", "state": "IA", "phone": "(712) 366-8060", "hours": "Sun 10 AM-7 PM; Mon-Sat 9 AM-9 PM", "website": "stores.petsmart.com/ia/council-bluffs/council-bluffs/dog-training", "formats": "Group classes + private classes; in-store", "behavior": "not stated", "credentials": "'Accredited Pet Trainers' (in-house)", "notes": "Store #1943 Metro Crossing; Council Bluffs IA - across the river (metro Omaha); big-box in-store classes", "distance": 5.7, "lat": 41.2193841, "lon": -95.8356604, "directions": "https://www.google.com/maps/dir/?api=1&destination=41.2193841,-95.8356604"}, {"name": "Mind Your Manners Pet Training", "address": "Omaha, NE 68114", "approx": true, "rating": "5.0", "reviews": "1", "city": "Omaha", "state": "NE", "phone": "(402) 630-8333", "hours": "not published on site", "website": "www.mindyourmannerspettraining.com", "formats": "Private in-home lessons; personalized plans/classes; virtual/online sessions; also cats", "behavior": "yes - 'Behavior Modification Plans'; fear-free methods for behavior modification; packages for 'behavior issues'", "credentials": "CPDT-KA; CBCC-KA; CET; Family Dog Mediator; Fear Free Certified; Low Stress Handling Silver; PPG member; AKC CGC/Trick Dog evaluator", "notes": "Sole practitioner (Kristi Jones); very low review count (1) despite strong credentials; also end-of-life pet doula; pin at 68114 zip centroid (approx)", "distance": 6.0, "lat": 41.2614996, "lon": -96.050502, "directions": "https://www.google.com/maps/dir/?api=1&destination=41.2614996,-96.050502"}, {"name": "Good Karma Dog Center", "address": "8511 Frederick St, Omaha, NE 68124", "approx": false, "rating": "4.4", "reviews": "47", "city": "Omaha", "state": "NE", "phone": "(402) 614-3333", "hours": "Mon-Fri 7 AM-6 PM (site; holidays/weekends 'depending on client needs')", "website": "www.goodkarmadogcenter.com", "formats": "Day training ('we will train your dog for you during the day'); group classes evenings/weekends", "behavior": "not stated - training page shows general goal-setting only, no reactivity/fear/aggression language", "credentials": "'certified dog trainers' (unnamed); staff Pet First Aid certified", "notes": "Primarily daycare + grooming with training add-on; site partially under construction ('please call'); training/grooming subpages under maintenance", "distance": 6.1, "lat": 41.2294863, "lon": -96.0456946, "directions": "https://www.google.com/maps/dir/?api=1&destination=41.2294863,-96.0456946"}, {"name": "PetSmart Dog Training (73rd Plaza)", "address": "6220 N 73rd Plaza, Omaha, NE 68134", "approx": false, "rating": "5.0", "reviews": "6", "city": "Omaha", "state": "NE", "phone": "(402) 571-9769", "hours": "Sun 10 AM-7 PM; Mon-Sat 9 AM-8 PM (training page; store page says 9 AM-9 PM - confirm by phone)", "website": "stores.petsmart.com/ne/omaha/north-omaha/dog-training", "formats": "Group classes + private classes; in-store", "behavior": "not stated", "credentials": "'Accredited Pet Trainers' (in-house)", "notes": "Store #1513; hours discrepancy between training page and store page; big-box in-store classes", "distance": 6.3, "lat": 41.3151515, "lon": -96.0274496, "directions": "https://www.google.com/maps/dir/?api=1&destination=41.3151515,-96.0274496"}, {"name": "River City Obedience Training", "address": "5128 N 87th Ave (per Google/BBB; never on official site), Omaha, NE 68134", "approx": false, "rating": "4.9", "reviews": "48", "city": "Omaha", "state": "NE", "phone": "(402) 572-9366", "hours": "not published (third-party hours conflict)", "website": "", "formats": "In-home private sessions; behavior consultations; selective Canine Camp board & train", "behavior": "yes - archived official site: behavior counseling for phobias, shyness, reactivity, bolting, aggression", "credentials": "AKC Breeder of Merit (archived site); no CPDT/IAABC", "notes": "WEBSITE DOWN as of 2026-12-03: official domain rcdogtraining.com no longer resolves - all site data from Wayback captures through 2026-03; address never published on official site (Google/BBB only) - verify by phone; Sue Torpy, est. 1986", "distance": 6.8, "lat": 41.305046, "lon": -96.04764, "directions": "https://www.google.com/maps/dir/?api=1&destination=41.305046,-96.04764"}, {"name": "Petco Dog Training (Bellevue)", "address": "10511 S 15th St, Bellevue, NE 68123", "approx": false, "rating": "4.2", "reviews": "9", "city": "Bellevue", "state": "NE", "phone": "(402) 291-0429", "hours": "Sun 9 AM-8 PM; Mon-Sat 9 AM-9 PM", "website": "stores.petco.com/training/ne/bellevue", "formats": "Group classes (6-wk); private 45-min lessons; in-store", "behavior": "not stated - general obedience/puppy classes, no explicit reactivity/fear/aggression program", "credentials": "in-store trainers (Petco-trained)", "notes": "Big-box in-store classes; official city Bellevue (not Omaha); call store for class schedule", "distance": 6.9, "lat": 41.1564671, "lon": -95.9323236, "directions": "https://www.google.com/maps/dir/?api=1&destination=41.1564671,-95.9323236"}, {"name": "The DogPa K9 Training", "address": "2940 N 108th St, Omaha, NE 68164", "approx": false, "rating": "5.0", "reviews": "131", "city": "Omaha", "state": "NE", "phone": "(402) 658-4381", "hours": "not published on site", "website": "www.dogpatraining.com", "formats": "Private lessons (dog 5 mo+); puppy Pre-School class; Pawcademy board & train", "behavior": "yes - 'helping clients with their aggressive dogs'; FAQ: all behavior issues incl. severe aggression", "credentials": "none listed", "notes": "Self-described balanced trainer; serves Omaha/Bellevue/Lincoln/Council Bluffs; travel fee beyond metro", "distance": 7.9, "lat": 41.2854334, "lon": -96.0815285, "directions": "https://www.google.com/maps/dir/?api=1&destination=41.2854334,-96.0815285"}, {"name": "4GoodPaws Dog Training", "address": "2509 Coffey Ave, Bellevue, NE 68123", "approx": false, "rating": "5.0", "reviews": "3", "city": "Bellevue", "state": "NE", "phone": "(888) 443-7297 (BBB also lists local (402) 670-2996)", "hours": "not verified (third-party hours conflict)", "website": "facebook.com/4goodpaws1", "formats": "Private lessons; in-home one-on-one", "behavior": "yes - 'behavior modification techniques' (owner's Alignable listing); problem behavior correction (BBB)", "credentials": "BA in Cynology (canine training, behavior, research & law), Bergin University of Canine Studies (owner listing); no CPDT/IAABC", "notes": "Bellevue, not Omaha proper; no standalone website - Facebook only (login-walled); phone is toll-free; verify by phone; positive-reinforcement; owner Tracey Ulanski", "distance": 8.6, "lat": 41.133143, "lon": -95.948127, "directions": "https://www.google.com/maps/dir/?api=1&destination=41.133143,-95.948127"}, {"name": "Nebraska Dog Trainers", "address": "10620 Chandler Rd Ste 1, La Vista, NE 68128", "approx": false, "rating": "4.9", "reviews": "523", "city": "La Vista", "state": "NE", "phone": "(402) 913-0251", "hours": "not published on site", "website": "www.nebraskadogtrainers.com", "formats": "Private at facility (50 min); puppy group class (Mon 6 PM); 2-week board & train; field-trip advanced lessons", "behavior": "yes - 'Reactivity/Aggression' in skill list; advanced package can focus on reactivity", "credentials": "none listed (trainer bios show academic degrees only)", "notes": "Flag: uses e-collar + prong collars in obedience/board-and-train - consider for a fearful/reactive dog; metro Omaha (La Vista), not Omaha proper; locations also Lincoln & Sioux Falls", "distance": 9.0, "lat": 41.1824286, "lon": -96.075919, "directions": "https://www.google.com/maps/dir/?api=1&destination=41.1824286,-96.075919"}, {"name": "ABC Training Kennels", "address": "Papillion, NE 68133", "approx": true, "rating": "5.0", "reviews": "3", "city": "Papillion", "state": "NE", "phone": "(402) 588-0888", "hours": "not published on site", "website": "www.abctrainingkennels.com", "formats": "In-home/workplace training ('we bring our expertise to you'); 2- and 3-week board & train; puppy obedience", "behavior": "yes - homepage 'Aggressive/ Reactive Dog Training'; $2,000 3-week board & train 'ideal for dogs with serious behavior modification issues'", "credentials": "none listed ('60+ years combined experience')", "notes": "Serves metro from Papillion - pin at Papillion centroid (approx); e-collar methods suggested by third-party affiliate listing (not confirmed on own site); site heavily keyword-stuffed", "distance": 9.0, "lat": 41.1544433, "lon": -96.0422378, "directions": "https://www.google.com/maps/dir/?api=1&destination=41.1544433,-96.0422378"}, {"name": "DogWatch of Omaha", "address": "13560 Lake St, Omaha, NE 68164", "approx": false, "rating": "5.0", "reviews": "381", "city": "Omaha", "state": "NE", "phone": "(402) 909-2022", "hours": "not published on site", "website": "www.dogwatchomaha.com", "formats": "Hidden-fence boundary training (with fence purchase); 'Off-Leash Training Packages' (contact for details)", "behavior": "not stated - training page = fence boundary + off-leash only; no reactivity/fear/aggression/behavior modification", "credentials": "none (dealer Jack Earl)", "notes": "Primarily invisible-fence dealer; training tied to fence products with placeholder pricing ('start at just $X') - poorly suited to reactivity rehab; high Google rating (381) reflects fence installs", "distance": 10.1, "lat": 41.281717, "lon": -96.1258311, "directions": "https://www.google.com/maps/dir/?api=1&destination=41.281717,-96.1258311"}, {"name": "Pups with a Purpose", "address": "4859 S 136th St Ste 1, Omaha, NE 68137", "approx": false, "rating": "4.9", "reviews": "75", "city": "Omaha", "state": "NE", "phone": "(402) 410-2156", "hours": "puppy class Tue 6 PM; daycare M-F drop-off 7-9 AM, pick-up 4-6 PM (training hours not published)", "website": "www.pupswithapurpose.com", "formats": "Customized private training; group puppy classes; day training (4-7 wks); structured daycare", "behavior": "yes - private training works on reactivity; Level 2 day training covers reactivity/anxiety/stranger danger; Basic Behavior Modification program", "credentials": "IACP member; therapy-dog evaluators (no CPDT/IAABC listed)", "notes": "CAPACITY (checked Dec 2026): training consultations on hold pending new scheduling system; puppy classes booked through 2026; structured daycare full; Millard studio; self-described balanced", "distance": 10.5, "lat": 41.209557, "lon": -96.126249, "directions": "https://www.google.com/maps/dir/?api=1&destination=41.209557,-96.126249"}, {"name": "Love2Lead Dog Training LLC", "address": "Omaha, NE 68137", "approx": true, "rating": "5.0", "reviews": "7", "city": "Omaha", "state": "NE", "phone": "(402) 677-6106", "hours": "not published on site", "website": "www.love2leaddogtraining.com", "formats": "1:1 canine coaching; 1:1 training (drop-off/pick-up or in-home); group lessons", "behavior": "yes - 'struggling with behavioral issues'; coaching often combines behavior modification; 'change emotional responses'", "credentials": "none listed (owner Heidi Lanam)", "notes": "New LLC (BBB file opened Jan 2026; started Mar 2024); low review base; no street address - pin at 68137 zip centroid (approx)", "distance": 10.6, "lat": 41.2042317, "lon": -96.1267226, "directions": "https://www.google.com/maps/dir/?api=1&destination=41.2042317,-96.1267226"}, {"name": "Quick Command Dog Training", "address": "Omaha, NE 68118", "approx": true, "rating": "5.0", "reviews": "32", "city": "Omaha", "state": "NE", "phone": "(402) 277-8092", "hours": "not published on site", "website": "www.quickcommanddogtraining.com", "formats": "Board & train (4-/6-week at trainer's home); private owner take-home sessions; alumni boarding", "behavior": "not stated - obedience/manners focus only, no reactivity/fear/aggression work advertised", "credentials": "certification via American Standard Dog Training Academy (not CPDT/IAABC/KPA)", "notes": "Home-based, West Omaha only - pin at 68118 zip centroid (approx, far west Omaha); flag: uses e-collar for off-leash maintenance (stated) - method concern for a reactive dog", "distance": 11.8, "lat": 41.2670288, "lon": -96.161399, "directions": "https://www.google.com/maps/dir/?api=1&destination=41.2670288,-96.161399"}, {"name": "All Dogs Unleashed Omaha", "address": "6904 N 156th St, Bennington, NE 68007", "approx": false, "rating": "5.0", "reviews": "565", "city": "Bennington", "state": "NE", "phone": "(402) 332-8798", "hours": "not published on site", "website": "alldogsunleashed.com/omaha/", "formats": "2-week board & train; in-home private (3 sessions, 2 wks apart); facility private lessons; boarding", "behavior": "yes - Aggression Management, Leash Reactivity Correction, Anxiety & Fear Response Training, Resource Guarding; bite-history dogs require evaluation first", "credentials": "none listed", "notes": "National franchise (24+ locations); balanced training; NW metro (Bennington), not Omaha proper; guaranteed-results/financing marketing", "distance": 12.5, "lat": 41.3215684, "lon": -96.158773, "directions": "https://www.google.com/maps/dir/?api=1&destination=41.3215684,-96.158773"}, {"name": "Dog Training Elite Omaha", "address": "4204 S 179th St (per official locations page), Omaha, NE 68135", "approx": false, "rating": "5.0", "reviews": "80", "city": "Omaha", "state": "NE", "phone": "(531) 999-6333", "hours": "not published on site", "website": "dogtrainingelite.com/omaha", "formats": "In-home training; group classes; facility training; service dog, therapy dog, personal protection programs", "behavior": "yes - issue list includes Aggression & Reactivity; dedicated Anxiety & Aggression program; Fear & Reactiveness page", "credentials": "none listed (lead trainer Bob Wiegand)", "notes": "National franchise; address mismatch: contact page says 'We come to you!' while official locations page lists 4204 S 179th St - verify; balanced methods; strong service/therapy-dog focus", "distance": 13.8, "lat": 41.2185154, "lon": -96.1957866, "directions": "https://www.google.com/maps/dir/?api=1&destination=41.2185154,-96.1957866"}, {"name": "Fidelity K9", "address": "5622 S 185th St, Omaha, NE 68135", "approx": false, "rating": "4.7", "reviews": "130", "city": "Omaha", "state": "NE", "phone": "(402) 983-3436", "hours": "not published on site", "website": "fidelityk9.com", "formats": "Private (their site / client home / public); day train (Mon-Fri + Sat private); 6-week off-leash board & train; family program; puppy training", "behavior": "yes - 'Behavior Modification - We treat aggression and reaction issues'", "credentials": "Master Trainer (North State K-9 Academy); NADOI listed; AKC evaluator (CGC/Urban/Community/Trick/Therapy); PSA certificate; IACP affiliation", "notes": "Home-based since Feb 2025 (owner's residence, small-scale); NE-licensed board & train with inspection; also service dogs for veterans, therapy dogs", "distance": 14.5, "lat": 41.2014979, "lon": -96.2045137, "directions": "https://www.google.com/maps/dir/?api=1&destination=41.2014979,-96.2045137"}];
+const listEl = document.getElementById('list');
+const countEl = document.getElementById('count');
+const larger = document.getElementById('osm-larger');
+const hint = document.getElementById('hint');
+let active = -1;
+
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function badgeClass(b){return b.indexOf('yes')===0?'yes':'unknown';}
+function badgeText(b){return b.indexOf('yes')===0?'Behavior work stated on site':'No behavior work stated on site';}
+function behaviorShort(b){return b.indexOf('yes')===0?b.slice(5).replace(/^[- ]+/,''):'Not stated on their site';}
+function siteLink(w){ if(!w) return ''; const clean=w.replace(/^https?:\/\//,'').replace(/\/$/,''); return '<a href="https://'+esc(clean)+'" target="_blank" rel="noopener">'+esc(clean)+'</a>'; }
+
+const map = L.map('map', {zoomControl: true});
+L.tileLayer('https://tile.openstreetmap.de/{z}/{x}/{y}.png', {
+  maxZoom: 19,
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+}).addTo(map);
+map.fitBounds(L.latLngBounds(DATA.map(d => [d.lat, d.lon])).pad(0.12));
+larger.href = 'https://www.openstreetmap.org/#map=9/41.26/-95.93';
+
+function pinIcon(n, act){
+  return L.divIcon({className: '', html: '<div class="lpin' + (act ? ' act' : '') + '"><span>' + n + '</span></div>',
+    iconSize: [24, 24], iconAnchor: [12, 24], popupAnchor: [0, -26]});
+}
+const markers = DATA.map((d, i) => {
+  const m = L.marker([d.lat, d.lon], {icon: pinIcon(i + 1, false)}).addTo(map);
+  m.bindPopup('<b>' + esc(d.name) + '</b><br>' + esc(d.address) +
+    (d.approx ? ' <i>(approx. location)</i>' : '') +
+    '<br><a href="' + d.directions + '" target="_blank" rel="noopener">Open directions in Google Maps</a>');
+  m.on('click', () => select(i));
+  return m;
+});
+
+function render(){
+  listEl.innerHTML = '';
+  let n = 0;
+  DATA.forEach((d,i)=>{
+    n++;
+    const div = document.createElement('div');
+    div.className = 'card' + (active===i?' active':'');
+    div.dataset.i = i;
+    const approx = d.approx ? '<span class="chip">approximate location</span>' : '';
+    const phone = d.phone ? '<div class="metaline"><span class="ico">&#9742;</span><span>'+esc(d.phone)+'</span></div>' : '';
+    const web = d.website ? '<div class="metaline"><span class="ico">&#127760;</span><span>'+siteLink(d.website)+'</span></div>' : '';
+    const cred = d.credentials ? '<div class="infobox"><b>Credentials:</b> '+esc(d.credentials)+'</div>' : '';
+    const notes = d.notes ? '<div class="infobox"><b>Notes:</b> '+esc(d.notes)+'</div>' : '';
+    div.innerHTML =
+      '<div class="row1"><div class="pin"><span>'+(i+1)+'</span></div><div style="flex:1">'+
+      '<div class="title">'+esc(d.name)+'</div>'+
+      '<div class="distline">'+esc(d.rating)+' ('+esc(d.reviews)+' Google reviews) &middot; '+d.distance+' mi from Omaha</div>'+
+      '<div class="metaline"><span class="ico">&#128205;</span><span>'+esc(d.address)+approx+'</span></div>'+
+      '<div class="metaline"><span class="ico">&#128336;</span><span>'+esc(d.hours)+'</span></div>'+
+      phone+web+
+      '<span class="badge '+badgeClass(d.behavior)+'">'+badgeText(d.behavior)+'</span>'+
+      '<div class="infobox"><b>Training:</b> '+esc(d.formats)+'</div>'+
+      '<div class="infobox"><b>Behavior work:</b> '+esc(behaviorShort(d.behavior))+'</div>'+
+      cred+notes+
+      '<div class="actions">'+
+      '<a class="btn primary" href="'+d.directions+'" target="_blank" rel="noopener">&#10148; Directions</a>'+
+      (d.website?'<a class="btn" href="https://'+esc(d.website.replace(/^https?:\/\//,'').replace(/\/$/,''))+'" target="_blank" rel="noopener">Website</a>':'')+
+      (d.phone?'<a class="btn" href="tel:'+esc(d.phone.replace(/[^0-9+]/g,'').split(';')[0])+'">Call</a>':'')+
+      '</div>'+
+      '</div></div>';
+    div.addEventListener('click', e=>{
+      if(e.target.closest('a')||e.target.closest('button')) return;
+      select(i);
+    });
+    listEl.appendChild(div);
+  });
+  countEl.textContent = n;
+  if(n===0) listEl.innerHTML = '<div class="empty">No results.</div>';
+}
+
+function select(i){
+  active = i;
+  const d = DATA[i];
+  const zoom = d.approx ? 12 : 15;
+  map.setView([d.lat, d.lon], zoom, {animate: true});
+  markers.forEach((m, j) => m.setIcon(pinIcon(j + 1, j === i)));
+  markers[i].openPopup();
+  larger.href = 'https://www.openstreetmap.org/#map=' + zoom + '/' + d.lat + '/' + d.lon;
+  hint.style.display = 'none';
+  render();
+  const el = listEl.querySelector('.card.active');
+  if(el) el.scrollIntoView({block:'nearest',behavior:'smooth'});
+}
+
+render();
+
+</script>
+</body>
+</html>
