@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Turtle Walk at Sunset — Procedural WebGL</title>
+<style>
+  body {
+    margin: 0; min-height: 100vh; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; background: #140d20;
+    font-family: Georgia, serif; color: #b9a8d0;
+  }
+  canvas {
+    width: min(95vw, 960px); aspect-ratio: 16/9;
+    border-radius: 14px; box-shadow: 0 12px 44px rgba(0,0,0,.65);
+  }
+  p { font-size: 13px; opacity: .7; }
+</style>
+</head>
+<body>
+
+<canvas id="c"></canvas>
+<p>Everything on screen is computed procedurally in one fragment shader — no assets.</p>
+
+<script>
+const canvas = document.getElementById('c');
+const gl = canvas.getContext('webgl');
+if (!gl) { document.body.innerHTML = '<p style="color:#fff">WebGL not supported.</p>'; throw 0; }
+
+// ---------- shaders ----------
+const VS = `
+attribute vec2 a;
+void main(){ gl_Position = vec4(a, 0.0, 1.0); }
+`;
+
+const FS = `
+precision highp float;
+uniform vec2  u_res;
+uniform float u_time;
+#define PI 3.14159265
+
+// ---------- noise ----------
+float hash(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
+float vnoise(vec2 p){
+  vec2 i = floor(p), f = fract(p);
+  f = f*f*(3.0-2.0*f);
+  return mix(mix(hash(i), hash(i+vec2(1,0)), f.x),
+             mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y);
+}
+float fbm(vec2 p){
+  float v = 0.0, a = 0.5;
+  for(int i=0;i<5;i++){ v += a*vnoise(p); p = p*2.03 + 11.5; a *= 0.5; }
+  return v;
+}
+
+// ---------- sdf primitives ----------
+float sdEllipse(vec2 p, vec2 ab){
+  float k0 = length(p/ab);
+  float k1 = length(p/(ab*ab));
+  return k0*(k0-1.0)/max(k1,1e-6);
+}
+float sdSeg(vec2 p, vec2 a, vec2 b, float r){
+  vec2 pa = p-a, ba = b-a;
+  float h = clamp(dot(pa,ba)/dot(ba,ba), 0.0, 1.0);
+  return length(pa-ba*h) - r;
+}
+
+void main(){
+  float AA = 1.6/u_res.y;
+  vec2  uv = (gl_FragCoord.xy - 0.5*u_res)/u_res.y;   // y in [-0.5, 0.5]
+  float t  = u_time;
+  float a  = u_res.x/u_res.y;
+
+  // ================= SKY =================
+  vec3 col = mix(vec3(0.71,0.28,0.36), vec3(0.23,0.12,0.37), smoothstep(0.10,0.50,uv.y));
+  col = mix(vec3(0.91,0.51,0.29), col, smoothstep(-0.05,0.15,uv.y));
+  col = mix(vec3(0.97,0.79,0.28), col, smoothstep(-0.15,-0.02,uv.y));
+
+  // ================= STARS =================
+  if(uv.y > 0.18){
+    vec2 g = floor(uv*90.0);
+    float h = hash(g);
+    if(h > 0.985){
+      float tw   = 0.5 + 0.5*sin(t*3.0 + h*40.0);
+      float fade = smoothstep(0.18, 0.35, uv.y);
+      col += vec3(0.9*tw*fade);
+    }
+  }
+
+  // ================= SUN =================
+  vec2 sunP = vec2(a*0.30, 0.16 + 0.012*sin(t*0.25));  // slowly sinking
+  float sd  = length(uv - sunP);
+  float pr  = 0.045 + 0.003*sin(t*1.5);
+  col += vec3(1.0,0.75,0.35)*0.35*exp(-sd*7.0);
+  col += vec3(1.0,0.85,0.45)*0.25*exp(-sd*22.0);
+  col = mix(col, vec3(1.0,0.88,0.55), 1.0 - smoothstep(pr-2.0*AA, pr, sd));
+
+  // ================= CLOUDS =================
+  float cl   = fbm(vec2(uv.x*2.2 - t*0.04, uv.y*5.0));
+  float band = smoothstep(0.05,0.18,uv.y) * (1.0 - smoothstep(0.25,0.45,uv.y));
+  float cm   = smoothstep(0.52,0.72,cl) * band;
+  vec3 clCol = mix(vec3(0.95,0.65,0.65), vec3(1.0,0.82,0.60), 1.0 - smoothstep(0.0,0.3,sd));
+  col = mix(col, clCol, cm*0.8);
+
+  // ================= HILLS =================
+  float r1 = 0.06 + 0.09*fbm(vec2(uv.x*1.4 + 3.7, 0.5));
+  if(uv.y < r1) col = vec3(0.29,0.18,0.37);
+  float r2 = -0.005 + 0.07*fbm(vec2(uv.x*2.3 + 9.1, 5.2));
+  if(uv.y < r2) col = vec3(0.22,0.14,0.29);
+
+  // ================= BIRDS =================
+  for(int i=0;i<2;i++){
+    float fi = float(i);
+    vec2 bp = vec2(-a*0.5 + mod(t*0.07 + fi*0.09, a + 1.0),
+                   0.30 - fi*0.07 + 0.02*sin(t*1.3 + fi*2.0));
+    vec2 lp = uv - bp;
+    float flap = 0.5 + 0.4*sin(t*9.0 + fi*3.0);
+    vec2  wl = vec2( 0.022*cos(2.5+flap), 0.022*sin(2.5+flap));
+    float bd = min(sdSeg(lp, vec2(0.0),  wl, 0.0035),
+                   sdSeg(lp, vec2(0.0), -wl, 0.0035));
+    col = mix(col, vec3(0.15,0.09,0.20), 1.0 - smoothstep(-AA, AA, bd));
+  }
+
+  // ================= FAR TREES (parallax layer) =================
+  {
+    float sc = 0.10;
+    float wx = uv.x + t*sc;
+    float cell = floor(wx/0.45);
+    for(int i=-1;i<=1;i++){
+      float id = cell + float(i);
+      float h1 = hash(vec2(id,7.13));
+      float h2 = hash(vec2(id,3.71));
+      if(h1 < 0.75){
+        float cx  = id*0.45 + h1*0.35 - t*sc;
+        float th  = 0.05 + 0.03*h1;
+        float dT  = sdSeg(uv, vec2(cx,-0.055), vec2(cx,-0.055+th), 0.007);
+        vec2  cp  = (uv - vec2(cx, -0.055+th+0.045)) / vec2(0.05+0.02*h2, 0.055+0.02*h2);
+        float dC  = (length(cp)-1.0)*0.05;
+        vec3 tc   = mix(vec3(0.15,0.20,0.11), vec3(0.19,0.25,0.13), h2);
+        col = mix(col, tc, (1.0-smoothstep(-AA,AA,dT))*0.9);
+        col = mix(col, tc, (1.0-smoothstep(-AA,AA,dC))*0.9);
+      }
+    }
+  }
+
+  // ================= FAR GRASS STRIP =================
+  float grassTop = -0.055;
+  if(uv.y < grassTop){
+    col = mix(vec3(0.24,0.29,0.16), vec3(0.18,0.22,0.12), smoothstep(grassTop,-0.12,uv.y));
+    col *= 0.9 + 0.2*vnoise(vec2((uv.x + t*0.22)*40.0, uv.y*60.0));
+  }
+
+  // ================= FENCE =================
+  {
+    float sc = 0.30;
+    float wx = uv.x + t*sc;
+    float cell = floor(wx/0.28);
+    float posts = 0.0;
+    for(int i=-1;i<=1;i++){
+      float id = cell + float(i);
+      float px = id*0.28 + 0.02 - t*sc;
+      posts = max(posts,
+        (1.0 - smoothstep(0.006, 0.006+AA, abs(uv.x-px))) *
+        step(-0.02, uv.y) * step(uv.y, -0.105));
+    }
+    float rail = clamp(
+        (1.0-smoothstep(0.003,0.003+AA, abs(uv.y+0.045)))
+      + (1.0-smoothstep(0.003,0.003+AA, abs(uv.y+0.078))), 0.0, 1.0);
+    rail *= step(-0.09, uv.y) * step(uv.y, -0.02);
+    col = mix(col, vec3(0.36,0.26,0.15), max(rail, posts)*0.95);
+  }
+
+  // ================= ROAD =================
+  if(uv.y < -0.10 && uv.y > -0.40){
+    col = mix(vec3(0.29,0.27,0.31), vec3(0.18,0.16,0.20), smoothstep(-0.10,-0.40,uv.y));
+    col *= 0.95 + 0.10*vnoise(vec2(uv.x*60.0, uv.y*80.0));
+    col = mix(col, vec3(0.35,0.33,0.38), 1.0-smoothstep(0.0,0.006, abs(uv.y+0.104)));
+    col = mix(col, vec3(0.12,0.11,0.14), 1.0-smoothstep(0.0,0.005, abs(uv.y+0.396)));
+    // scrolling center dashes
+    float wx   = uv.x + t*0.35;
+    float dash = step(fract(wx/0.18), 0.55);
+    float band = 1.0 - smoothstep(0.004, 0.008, abs(uv.y+0.26));
+    col = mix(col, vec3(0.91,0.76,0.25), dash*band);
+  }
+
+  // ================= NEAR GRASS =================
+  if(uv.y < -0.40){
+    col = vec3(0.16,0.20,0.11);
+    col *= 0.85 + 0.30*vnoise(vec2((uv.x + t*0.35)*35.0, uv.y*70.0));
+  }
+
+  // ================= THE TURTLE =================
+  {
+    float w  = t*7.0;                                  // walk phase
+    vec2 base = vec2(-0.02, -0.21);
+    vec2 q0 = uv - base;
+
+    // soft shadow (doesn't bob)
+    float sh = sdEllipse(q0 - vec2(0.02,-0.125), vec2(0.19, 0.020));
+    col = mix(col, vec3(0.08,0.07,0.10), 0.35*(1.0-smoothstep(-0.015,0.025,sh)));
+
+    // body bobs at 2x leg frequency
+    vec2 T = base + vec2(0.0, 0.007*(0.5+0.5*sin(2.0*w)));
+    vec2 q = uv - T;
+
+    float L  = 0.09, sw = 0.42;
+    vec2 hipF = vec2( 0.075,-0.048), hipB = vec2(-0.085,-0.048);
+    vec2 hipF2 = vec2( 0.075,-0.058), hipB2 = vec2(-0.085,-0.058); // far legs higher/darker
+
+    float aFF = sw*sin(w+PI), aFB = sw*sin(w);       // far front / far back
+    float aNF = sw*sin(w),    aNB = sw*sin(w+PI);    // near front / near back (diagonal gait)
+
+    vec2 ftFF = hipF  + L*vec2(sin(aFF),-cos(aFF));
+    vec2 ftFB = hipB  + L*vec2(sin(aFB),-cos(aFB));
+    vec2 ftNF = hipF2 + L*vec2(sin(aNF),-cos(aNF));
+    vec2 ftNB = hipB2 + L*vec2(sin(aNB),-cos(aNB));
+
+    vec3 legNear = vec3(0.50,0.66,0.32);
+    vec3 legFar  = vec3(0.33,0.45,0.19);
+    vec3 skin    = vec3(0.58,0.72,0.37);
+
+    // far legs
+    col = mix(col, legFar, 1.0-smoothstep(-AA,AA, sdSeg(q,hipF2,ftFF,0.019)));
+    col = mix(col, legFar, 1.0-smoothstep(-AA,AA, sdSeg(q,hipB2,ftFB,0.019)));
+
+    // tail (wagging)
+    float wag = 0.25*sin(w+0.6);
+    vec2 tb = vec2(-0.14,-0.02);
+    vec2 tt = tb + vec2(-0.055, -0.012);
+    float cw = cos(wag), snw = sin(wag);
+    vec2 off = tt - tb;
+    tt = tb + vec2(off.x*cw - off.y*snw, off.x*snw + off.y*cw);
+    col = mix(col, skin, 1.0-smoothstep(-AA,AA, sdSeg(q, tb, tt, 0.013)));
+
+    // near legs
+    col = mix(col, legNear, 1.0-smoothstep(-AA,AA, sdSeg(q,hipF,ftNF,0.021)));
+    col = mix(col, legNear, 1.0-smoothstep(-AA,AA, sdSeg(q,hipB,ftNB,0.021)));
+
+    // neck + head (gentle idle bob)
+    vec2 HC = vec2(0.185, 0.030 + 0.005*sin(t*3.5));
+    col = mix(col, skin, 1.0-smoothstep(-AA,AA, sdSeg(q, vec2(0.10,-0.005), HC, 0.024)));
+    float dHead = length(q - HC) - 0.048;
+    col = mix(col, skin, 1.0-smoothstep(-AA,AA, dHead));
+
+    // shell (covers neck base + leg tops)
+    vec2 sc_ = q - vec2(0.0,-0.02);
+    float dShell = sdEllipse(sc_, vec2(0.155,0.095));
+    vec3 shellCol = mix(vec3(0.38,0.22,0.10), vec3(0.60,0.40,0.18),
+                        smoothstep(-0.10,0.06, sc_.y));
+    col = mix(col, shellCol, 1.0-smoothstep(-AA,AA,dShell));
+
+    // rim band along bottom of shell
+    float rim = step(-0.020, dShell) * step(dShell, 0.0);
+    col = mix(col, vec3(0.63,0.32,0.18), rim*0.95);
+
+    // scutes (three darker patches)
+    float s1 = sdEllipse(q-vec2(-0.065,0.012), vec2(0.036,0.028));
+    float s2 = sdEllipse(q-vec2( 0.015,0.024), vec2(0.036,0.028));
+    float s3 = sdEllipse(q-vec2( 0.088,0.000), vec2(0.030,0.026));
+    float scute = min(min(s1,s2),s3);
+    col = mix(col, vec3(0.35,0.21,0.09), (1.0-smoothstep(-0.004,0.004,scute))*0.5);
+
+    // shell shine
+    float shine = sdEllipse(q-vec2(-0.05,0.048), vec2(0.05,0.02));
+    col += vec3(1.0) * (1.0-smoothstep(-0.01,0.01,shine)) * 0.10;
+
+    // eye + glint + smile
+    vec2 ep = q - (HC + vec2(0.016,0.012));
+    col = mix(col, vec3(0.10,0.10,0.10), 1.0-smoothstep(0.008,0.008+AA, length(ep)));
+    vec2 gp = ep - vec2(0.003,0.003);
+    col = mix(col, vec3(1.0), 1.0-smoothstep(0.0028,0.0028+AA, length(gp)));
+    col = mix(col, vec3(0.29,0.36,0.16),
+        1.0-smoothstep(0.003,0.003+AA, sdSeg(q, HC+vec2(0.028,-0.020), HC+vec2(0.044,-0.014), 0.0035)));
+  }
+
+  // vignette + subtle warm grade
+  col *= 1.0 - 0.28*dot(uv,uv);
+  gl_FragColor = vec4(col, 1.0);
+}
+`;
+
+// ---------- boilerplate ----------
+function compile(type, src){
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src); gl.compileShader(s);
+  if(!gl.getShaderParameter(s, gl.COMPILE_STATUS))
+    throw gl.getShaderInfoLog(s);
+  return s;
+}
+const prog = gl.createProgram();
+gl.attachShader(prog, compile(gl.VERTEX_SHADER, VS));
+gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FS));
+gl.linkProgram(prog);
+if(!gl.getProgramParameter(prog, gl.LINK_STATUS))
+  throw gl.getProgramInfoLog(prog);
+gl.useProgram(prog);
+
+const buf = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+const loc = gl.getAttribLocation(prog, 'a');
+gl.enableVertexAttribArray(loc);
+gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+
+const uRes  = gl.getUniformLocation(prog, 'u_res');
+const uTime = gl.getUniformLocation(prog, 'u_time');
+
+function resize(){
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  const w = Math.round(canvas.clientWidth * dpr);
+  const h = Math.round(canvas.clientHeight * dpr);
+  if(canvas.width !== w || canvas.height !== h){
+    canvas.width = w; canvas.height = h;
+    gl.viewport(0, 0, w, h);
+  }
+}
+
+function frame(now){
+  resize();
+  gl.uniform2f(uRes, canvas.width, canvas.height);
+  gl.uniform1f(uTime, now * 0.001);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
