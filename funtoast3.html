@@ -1,0 +1,2228 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>ABYSSAL PRESSURE — hard groove · manta · turtle · mantis</title>
+<style>
+  html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:crosshair}
+  canvas{display:block;width:100vw;height:100vh}
+  #ov{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+      background:rgba(0,0,0,.72);font-family:monospace;color:#0ff;z-index:10;text-align:center;padding:2vh}
+  #ov h1{font-size:5vw;margin:0;color:#7CFC00;text-shadow:0 0 12px #0f0,0 0 40px #0ff;letter-spacing:.15em}
+  #ov p{color:#f0f;text-shadow:0 0 10px #f0f;font-size:1.3vw;animation:bl 1s infinite;margin:.6em 0}
+  @keyframes bl{50%{opacity:.35}}
+  html,body{touch-action:none}
+  #hud{position:fixed;top:10px;left:12px;font-family:monospace;color:#9ff;z-index:5;white-space:pre;
+       text-shadow:0 0 8px #0ff;font-size:10px;letter-spacing:.18em;opacity:.45;pointer-events:none}
+  #score{position:fixed;top:10px;right:14px;z-index:5;pointer-events:none;text-align:right;
+       font-family:monospace;color:#ffe95e;text-shadow:0 0 10px #f0f,0 0 22px #f0f;
+       font-size:12px;letter-spacing:.22em;opacity:.92;white-space:pre;line-height:1.7}
+  #score .rate{font-size:15px;font-weight:bold;letter-spacing:.3em}
+  #type{position:fixed;left:0;right:0;bottom:0;z-index:6;pointer-events:none;padding:0 2.2vw 2.4vh;
+        mix-blend-mode:difference;color:#fff;font-family:"Helvetica Neue",Arial,sans-serif}
+  #big{font-size:clamp(30px,min(9.2vw,15vh),168px);line-height:.84;font-weight:900;letter-spacing:-.035em;
+       text-transform:uppercase;white-space:nowrap;max-width:96vw}
+  #sub{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:1.1vh;
+       font:11px/1 monospace;letter-spacing:.32em;text-transform:uppercase;opacity:.82;flex-wrap:wrap}
+  @media (max-aspect-ratio: 1/1){
+    #big{font-size:clamp(24px,12.5vw,84px);letter-spacing:-.02em}
+    #sub{font-size:9px;letter-spacing:.16em}
+    #hud{font-size:8px;letter-spacing:.12em}
+    #score{font-size:10px;letter-spacing:.14em}
+    #ov h1{font-size:9vw}
+    #ov p{font-size:3.2vw}
+  }
+  @media (min-aspect-ratio: 21/9){
+    #big{font-size:clamp(30px,6vw,168px)}
+  }
+  #type:before{content:"";position:absolute;left:2.2vw;right:2.2vw;top:-1.2vh;height:2px;
+       background:#fff;mix-blend-mode:difference}
+</style>
+</head>
+<body>
+<div id="ov">
+  <h1>ABYSSAL PRESSURE</h1>
+  <p>🦇 🐢 🦐 &nbsp;CLICK TO DIVE TO THE REACTOR&nbsp; 150 BPM · 64 BARS</p>
+  <p style="animation:none;color:#7CFC00;font-size:1vw">HARD GROOVE · TRENCH BREAKS · ACID LIVE · TAP DANCER=HYPE · 2xTAP=BURST</p>
+</div>
+<canvas id="c"></canvas>
+<div id="hud"></div>
+<div id="score"></div>
+<div id="type">
+  <div id="big">ABYSSAL PRESSURE</div>
+  <div id="sub"><span id="sect">INTRO</span><span id="bar">BAR 1/64</span><span>ABYSSAL PRESSURE · HARD GROOVE · 150 BPM</span></div>
+</div>
+
+<!-- ============================ SHADERS ============================ -->
+<script id="vs-mesh" type="x-shader/x-vertex">
+attribute vec3 aPos;
+attribute vec3 aNrm;
+uniform mat4 uVP;
+uniform mat4 uM;
+uniform mat3 uNM;
+varying vec3 vW;
+varying vec3 vN;
+void main(){
+  vec4 w = uM * vec4(aPos,1.0);
+  vW = w.xyz;
+  vN = uNM * aNrm;
+  gl_Position = uVP * w;
+}
+</script>
+
+<script id="fs-mesh" type="x-shader/x-fragment">
+precision highp float;
+varying vec3 vW;
+varying vec3 vN;
+uniform vec3 uColor;
+uniform vec3 uEmis;
+uniform vec3 uRim;
+uniform vec3 uCam;
+uniform float uShine;
+uniform float uMode;
+uniform float uT;
+void main(){
+  vec3 N = normalize(vN);
+  vec3 V = normalize(uCam - vW);
+  vec3 L = normalize(vec3(0.42,1.0,0.58));
+  float diff = max(dot(N,L),0.0);
+  /* hard two-tone toon: tattoo-poster bands, not soft gradient */
+  float band = smoothstep(0.24,0.30,diff)*0.80 + smoothstep(0.72,0.78,diff)*0.20;
+  vec3 c = uColor*(0.10+1.05*band);
+  vec3 H = normalize(L+V);
+  float spec = smoothstep(0.90,0.96,pow(max(dot(N,H),0.0),18.0));
+  c += vec3(1.0)*spec*uShine*0.85;
+  /* INK: present but not punishing — original-style threshold */
+  float fres = 1.0-max(dot(N,V),0.0);
+  float inkOuter = smoothstep(0.60,0.92,fres);
+  float inkCore  = smoothstep(0.80,0.99,fres);
+  float neon = pow(fres,3.0)*(1.0-inkOuter);
+  c += uRim*(neon*(1.1+1.8*uShine) + 0.06); // 0.06 rim floor: no naked mesh
+  c = mix(c, vec3(0.006,0.003,0.012), clamp(inkOuter*0.80+inkCore*0.25,0.0,0.88));
+  float tat = smoothstep(0.30,0.45,fres)-smoothstep(0.45,0.60,fres);
+  c *= 1.0 - tat*0.18;
+  c += uEmis;
+  c = pow(max(c,0.0),vec3(1.10));
+  if(uMode>0.5 && uMode<1.5){
+    vec2 g = abs(fract(vW.xz*1.6)-0.5);
+    float line = smoothstep(0.470,0.5,max(g.x,g.y));
+    float pulse = 0.45+0.55*abs(sin(uT*1.6));
+    c += line*uRim*pulse*0.55;
+    c += uColor*(0.5+0.5*sin(vW.z*3.0+uT*2.0))*0.06;
+  }
+  if(uMode>1.5){
+    float bandz = step(0.5,fract(vW.y*7.0 - uT*0.9));
+    c = uColor*(0.35+0.65*bandz) + uEmis;
+  }
+  float d = length(uCam-vW);
+  c = mix(c, vec3(0.006,0.003,0.014), clamp((d-4.2)/14.0,0.0,0.72));
+  c = mix(vec3(dot(c,vec3(0.3333))), c, 1.38);
+  gl_FragColor = vec4(max(c,0.0),1.0);
+}
+</script>
+
+<script id="vs-quad" type="x-shader/x-vertex">
+attribute vec2 aP;
+void main(){ gl_Position = vec4(aP,0.0,1.0); }
+</script>
+
+<script id="fs-bg" type="x-shader/x-fragment">
+precision highp float;
+uniform vec2 uRes;
+uniform float uT,uKick,uInt,uBeat,uFinal;
+#define TAU 6.2831853
+float h21(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+vec3 hue(float h){
+  float x = fract(h)*4.0;
+  vec3 a = vec3(0.91,1.00,0.23);
+  vec3 b = vec3(1.00,0.18,0.60);
+  vec3 c = vec3(0.09,0.88,1.00);
+  vec3 d = vec3(1.00,0.42,0.05);
+  if(x<1.0) return a; if(x<2.0) return b; if(x<3.0) return c; return d;
+}
+void main(){
+  vec2 p = (gl_FragCoord.xy - 0.5*uRes)/uRes.y;
+  float ar = uRes.x/uRes.y;
+  float pat = clamp(1.62/max(ar,0.45), 1.0, 2.6); // keep patterns filled on portrait/narrow
+  vec2 px = vec2(p.x*pat, p.y);
+  float t = uT;
+  // TRIP GATE: 0 in intro/build, 1 in drops. Scene reads clean first.
+  float trip = smoothstep(0.42, 0.92, uInt);
+  // delicate base drift always on (handheld haze), big warp only when tripping
+  vec2 w = vec2(sin(p.y*3.1+t*0.7)+sin(p.x*2.3-t*0.5), cos(p.x*2.7-t*0.6)+cos(p.y*3.7+t*0.8));
+  p += w*(0.010 + 0.050*trip);
+  float warp = sin(p.x*5.0+t*1.3)*sin(p.y*4.0-t*1.1);
+  vec3 col = mix(vec3(0.0060,0.0010,0.0140), vec3(0.0300,0.0040,0.0650), clamp(p.y*0.75+0.42+warp*(0.015+0.075*trip),0.0,1.0));
+  col = mix(col, vec3(0.0020,0.0030,0.0110), clamp(-p.y*1.2,0.0,1.0)*0.7);
+  // PLASMA VEINS: only when tripping
+  float plas = sin(p.x*6.0+t*0.9+sin(p.y*7.0-t*0.7)*1.5)*sin(p.y*5.0-t*0.8+sin(p.x*6.0+t)*1.2);
+  col += hue(fract(0.55+plas*0.12+t*0.02))*max(plas,0.0)*(0.015+0.085*trip);
+  // delicate haze horizon (always): the interesting haze + contrast language
+  float hg = exp(-abs(p.y+0.02+w.x*0.008)*3.4);
+  col += hg*hue(0.76+0.04*t+warp*0.02*trip)*0.12*(0.35+0.65*uInt);
+  vec2 o = vec2(w.x*0.015*trip,1.30);
+  float a = atan(px.x-o.x, o.y-p.y);
+  // KALEIDO FAN: gentle, only splits when tripping hard
+  float ksec = mix(1.0,4.0,smoothstep(0.70,1.0,uInt));
+  float ka = a*ksec;
+  float beams = pow(abs(sin(ka*9.0 + t*(0.65+1.7*uInt))),34.0);
+  col += beams*smoothstep(1.15,-0.25,p.y)*(0.10+0.90*uInt)*hue(fract(ka*0.14+t*0.045))*0.34;
+  float beams2 = pow(abs(sin(ka*5.0 - t*(1.1+1.4*uInt)+1.7)),26.0);
+  col += beams2*smoothstep(1.15,-0.25,p.y)*(0.10+0.90*uInt)*hue(fract(ka*0.1+0.45))*0.16;
+  // floor grid: straight at first, breathes with trip
+  vec2 gp = vec2(px.x/(0.35-p.y+0.6), (p.y+0.35)*6.0+t*(0.25+0.55*trip));
+  vec2 gr = abs(fract(gp)-0.5);
+  float grid = smoothstep(0.48,0.5,max(gr.x,gr.y))*smoothstep(0.4,-0.3,p.y);
+  col += grid*hue(fract(t*0.03+px.x*0.2))*0.10*(0.3+0.7*uInt);
+  vec2 sp = floor((px+w*0.012)*90.0);
+  col += step(0.9985,h21(sp))*smoothstep(0.05,0.60,p.y)*vec3(0.55,0.65,0.85)*(0.45+0.4*sin(t*2.0+sp.x));
+  col += uFinal*0.05*hue(fract(uBeat*0.25+t*0.05));
+  // ACID SHIMMER: off in intro, breathes in drops
+  col = mix(col, hue(fract(dot(col,vec3(0.4))+uBeat*0.05)), 0.012+0.048*trip);
+  col *= 0.965+0.035*sin(gl_FragCoord.y*1.7+t);
+  gl_FragColor = vec4(col,1.0);
+}
+</script>
+
+<script id="fs-fx" type="x-shader/x-fragment">
+precision highp float;
+uniform sampler2D uTex;
+uniform vec2 uRes;
+uniform float uT,uKick,uFlash,uExp,uBlur,uBeat,uInt;
+float h21(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+vec3 samp(vec2 uv){ return texture2D(uTex,uv).rgb; }
+vec2 vortex(vec2 uv, vec2 ctr, float str, float rad){
+  vec2 dv = uv - ctr;
+  float r2 = dot(dv,dv);
+  float m = str*exp(-r2/rad);
+  float cs = cos(m), sn = sin(m);
+  return ctr + mat2(cs,-sn,sn,cs)*dv;
+}
+void main(){
+  vec2 uv0 = gl_FragCoord.xy/uRes;
+  vec2 d  = uv0 - 0.5;
+  float aspect = uRes.x/uRes.y;
+  float trip = smoothstep(0.40, 0.90, uInt);
+  float excite = clamp(uKick*0.9 + uBlur*0.8 + trip*0.35, 0.0, 1.5);
+  // BASELINE drift so clean shots never look frozen
+  vec2 uv = uv0;
+  uv += vec2(sin(uv.y*40.0+uT*3.0), cos(uv.x*40.0-uT*2.3))*0.0006;
+  // TRANSIENT PARTY VORTICES: left spins CW, right spins CCW, only when busy
+  vec2 cL = vec2(0.36, 0.52);
+  vec2 cR = vec2(0.64, 0.52);
+  float vL = excite*0.55*exp(-dot(uv-cL,uv-cL)*9.0);
+  float vR = -excite*0.55*exp(-dot(uv-cR,uv-cR)*9.0);
+  // aspect-correct the vortex offsets so they stay round
+  vec2 uva = vec2(uv.x*aspect, uv.y);
+  vec2 cLa = vec2(cL.x*aspect, cL.y);
+  vec2 cRa = vec2(cR.x*aspect, cR.y);
+  vec2 dvL = uva - cLa;
+  vec2 dvR = uva - cRa;
+  float mL = vL*exp(-dot(dvL,dvL)*6.0)*3.0;
+  float mR = vR*exp(-dot(dvR,dvR)*6.0)*3.0;
+  uv += vec2(-dvL.y, dvL.x)*mL*0.12 + vec2(-dvR.y, dvR.x)*mR*0.12;
+  // faint global sway only (world itself never squirrels away)
+  float sw = trip*0.10*exp(-dot(d,d)*4.0);
+  float cs = cos(sw), sn = sin(sw);
+  uv = 0.5 + mat2(cs,-sn,sn,cs)*(uv-0.5);
+  uv = 0.5 + (uv-0.5)*(1.0+uKick*0.004+trip*uKick*0.006);
+  // COLOR BLEED: slight, transient, not constant
+  float ca = 0.0011 + 0.0022*excite*trip + 0.0008*uKick;
+  vec3 c;
+  // MOTION TRAIL with a permanent soft floor so quiet shots still flow
+  vec2 dc = vec2(d.x*aspect, d.y);
+  vec2 rdir = vec2(dc.x/max(aspect,1e-3), dc.y)/(length(dc)+1e-4);
+  float tl = 0.22 + trip*(0.5+uBlur*2.0); // soft body always, never naked
+  vec3 acc = vec3(0.0);
+  acc += samp(uv)*0.34;
+  acc += samp(uv - rdir*0.008*tl)*0.22;
+  acc += samp(uv - rdir*0.018*tl)*0.16;
+  acc += samp(uv - rdir*0.032*tl)*0.12;
+  acc += samp(uv + rdir*0.006*tl)*0.16;
+  c = acc;
+  vec2 goff = vec2(0.006,0.0)*trip*(uKick+uBlur*0.5);
+  c += samp(uv+goff)*0.10*trip*(uKick+uBlur*0.4);
+  c.r = mix(c.r, samp(uv + vec2(ca,0.0)).r, 0.65);
+  c.b = mix(c.b, samp(uv - vec2(ca*1.25,0.0)).b, 0.65);
+  vec3 bl = vec3(0.0);
+  for(int i=0;i<8;i++){
+    float a = float(i)*0.7854;
+    bl = max(bl, samp(uv + vec2(cos(a),sin(a))*0.0065*(1.0+0.3*uKick+uBlur*0.3*trip)));
+  }
+  float thr = mix(0.30, 0.55, trip); // low threshold at rest (~0.30), tighter when tripping
+  c += max(bl-thr,0.0)*(0.70+uBlur*0.30*trip); // models always breathe a halo
+  c = max(c-0.002,0.0);
+  c = pow(c,vec3(1.06));
+  c = floor(c*28.0+0.5)/28.0;
+  c += (h21(gl_FragCoord.xy + floor(uT*60.0))-0.5)*0.014;
+  c *= 0.97 + 0.03*sin(gl_FragCoord.y*1.9+uT*2.0);
+  vec2 vd = vec2(d.x*aspect/1.62, d.y);
+  c *= 1.0 - (0.38+uBlur*0.05*trip)*dot(vd*1.10,vd*1.10);
+  c += (0.5+0.5*sin(uBeat*3.14159))*uInt*trip*vec3(0.015,0.008,0.025);
+  c += uFlash*vec3(0.30,0.28,0.34);
+  c *= uExp;
+  gl_FragColor = vec4(max(c,0.0),1.0);
+}
+</script>
+
+<script>
+/* ==================================================================
+   ABYSSAL RAVE 3D — v3 : tattoo outlines, clean manifolds, trio choreo
+   - bold ink silhouette (tattoo flash) defines every animal
+   - sealed joints: every bone capped with spheres, no floating parts
+   - octopus is the headliner (front-right, bigger, hero cam)
+   - crab: stoic elder. axolotl: reserved groove turned lead. all three dance TOGETHER.
+   ================================================================== */
+const cv = document.getElementById('c');
+const gl = cv.getContext('webgl',{antialias:true,alpha:false,powerPreference:'high-performance'}) ||
+           cv.getContext('experimental-webgl',{antialias:true,alpha:false});
+if(!gl){ document.getElementById('ov').innerHTML='<h1 style="color:#f0f">NO WEBGL</h1>'; throw new Error('webgl'); }
+
+const TAU = Math.PI*2;
+const fract = x => x - Math.floor(x);
+const clamp = (x,a,b) => x<a?a:(x>b?b:x);
+const sstep = (a,b,x) => { const t = clamp((x-a)/(b-a),0,1); return t*t*(3-2*t); };
+const hash  = n => fract(Math.sin(n*12.9898+78.233)*43758.5453);
+const INKS = [[0.91,1.00,0.23],[1.00,0.18,0.60],[0.09,0.88,1.00],[1.00,0.42,0.05]];
+const hueC = h => INKS[Math.floor((((h%1)+1)%1)*4)%4];
+
+/* stage plot: AXOLOTL is the charismatic lead (center-front), OCT co-headliner
+   front-right, crab deep-left elder holding the groove */
+const STAGE = { turtleX:-1.50, frogX:0.05, salX:1.25 };
+const crabX = -1.50, axoX = 0.05, octX = 1.25; // L turtle (stoic) / C manta (lead) / R mantis (headliner)
+/* ---- game / hype state ---- */
+const GAME = { hype:0.35, combo:0, maxCombo:0, score:0, rating:'', ratingT:-10,
+  lastHit:-10, burst:0, stuntF:0, stuntT:0, stuntS:0, moveF:'', moveT:'', moveS:'',
+  camFocus:1, lastTap:-10, lastTapX:0.5, bpNow:0, shake:0, stuntFlash:0 };
+function stunt(which){
+  if(which==='F'){ GAME.stuntF=1.6; }
+  else if(which==='T'){ GAME.stuntT=1.6; }
+  else if(which==='S'){ GAME.stuntS=1.6; }
+  else if(which==='ALL'){ GAME.stuntF=GAME.stuntT=GAME.stuntS=1.6; }
+  GAME.hype=Math.min(1.6,GAME.hype+0.25);
+  GAME.shake=Math.min(1.5,(GAME.shake||0)+0.9);
+  GAME.stuntFlash=1.0;
+  stuntSfx(which);
+  rateTap(GAME.bpNow, which);
+}
+function stuntSfx(which){
+  // the marriage: dancers make noise when they fly. live, not scheduled.
+  if(!started||!ac) return;
+  try{
+    const t0=ac.currentTime+0.01;
+    const blip=(f0,f1,dur,type,vol,when)=>{
+      const t=t0+(when||0);
+      const o=ac.createOscillator(), g=ac.createGain();
+      o.type=type; o.frequency.setValueAtTime(f0,t);
+      o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t+dur);
+      g.gain.setValueAtTime(0.0001,t);
+      g.gain.exponentialRampToValueAtTime(vol,t+0.012);
+      g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+      o.connect(g); route(g,0.0,musicBus);
+      const sg=ac.createGain(); sg.gain.value=0.4; g.connect(sg); sg.connect(dSend);
+      sendRev(g,0.5);
+      o.start(t); o.stop(t+dur+0.05);
+    };
+    if(which==='F'||which==='ALL') blip(500,1400,0.14,'square',0.20,0);
+    if(which==='T'||which==='ALL') blip(420,80,0.20,'sawtooth',0.22,which==='ALL'?0.06:0);
+    if(which==='S'||which==='ALL') blip(300,950,0.10,'sine',0.25,which==='ALL'?0.12:0);
+  }catch(_){}
+}
+/* tempo scoring: section-aware multi-instrument grid.
+   quarter-note (kick/downbeat) = PERFECT, 8th (hats/shakers) = GREAT,
+   16th (ghost snares/arp) = GOOD (keeps combo, small pts). Only true
+   off-grid taps MISS. Half-time/breakdown get wider windows. */
+function rateTap(bp, which){
+  const sec = sectOf(Math.floor(bp/4));
+  const laid = (sec===6||sec===3||sec===10); // half-time, breakdown, outro: slower feel
+  const qW = laid?0.10:0.07, eW = laid?0.14:0.10, sW = 0.055;
+  const dq = Math.min(bp-Math.floor(bp), Math.ceil(bp)-bp);
+  const de = Math.min(Math.abs(bp*2-Math.round(bp*2))/2, 0.5);
+  const ds = Math.min(Math.abs(bp*4-Math.round(bp*4))/4, 0.25);
+  let pts=0, r='';
+  if(dq<qW){ pts=100; r='PERFECT'; }
+  else if(de<eW){ pts=40; r='GREAT'; }
+  else if(ds<sW){ pts=15; r='GOOD'; }
+  else { r='MISS'; }
+  const t = performance.now()/1000;
+  if(r==='MISS'){ GAME.combo=0; }
+  else if(r==='GOOD'){ GAME.score+=pts; GAME.rating=r; GAME.ratingT=t; return; }
+  else { GAME.combo++; GAME.maxCombo=Math.max(GAME.maxCombo,GAME.combo); pts+=GAME.combo*5; }
+  GAME.score+=pts; GAME.rating=r; GAME.ratingT=t;
+}
+function burstAll(){
+  GAME.burst=1.0; GAME.stuntF=GAME.stuntT=GAME.stuntS=1.6;
+  GAME.hype=Math.min(1.6,GAME.hype+0.35);
+  GAME.shake=Math.min(1.5,(GAME.shake||0)+1.2);
+  GAME.stuntFlash=1.0;
+  rateTap(GAME.bpNow,'ALL');
+}
+window.addEventListener('keydown', e=>{
+  const code=e.code||'', key=e.key||'';
+  const k=(key||'').toLowerCase();
+  if(code==='Space'||k===' '){ burstAll(); e.preventDefault(); return; }
+  if(code==='KeyF'||k==='f'){ stunt('F'); return; }
+  if(code==='KeyT'||k==='t'){ stunt('T'); return; }
+  if(code==='KeyS'||k==='s'){ stunt('S'); return; }
+  if(code==='ArrowLeft'||k==='arrowleft'){ GAME.camFocus=(GAME.camFocus+3)%4; e.preventDefault(); return; }
+  if(code==='ArrowRight'||k==='arrowright'){ GAME.camFocus=(GAME.camFocus+1)%4; e.preventDefault(); return; }
+});
+/* touch: tap a dancer to hype it, double-tap for full burst. No buttons. */
+(function(){
+  let downX=0, downY=0, downT=0;
+  const el=cv;
+  el.addEventListener('pointerdown', e=>{
+    if(window.ac&&ac.state==='suspended'){ try{ac.resume();}catch(_){} }
+    downX=e.clientX; downY=e.clientY; downT=performance.now()/1000;
+  });
+  el.addEventListener('pointerup', e=>{
+    const dt=performance.now()/1000-downT;
+    const moved=Math.hypot(e.clientX-downX,e.clientY-downY);
+    if(dt>0.6||moved>24) return; // was a drag, ignore
+    const nowT=performance.now()/1000;
+    const fx=e.clientX/Math.max(1,window.innerWidth);
+    let which = fx<0.38?'T':(fx<0.64?'F':'S');
+    const fast = (nowT-GAME.lastTap<0.32);
+    GAME.lastTap=nowT; GAME.lastTapX=fx;
+    if(fast){ burstAll(); }
+    else { stunt(which); }
+  });
+})();
+
+/* ---------------- programs ---------------- */
+function compile(type,id){
+  const s = gl.createShader(type);
+  gl.shaderSource(s, document.getElementById(id).textContent);
+  gl.compileShader(s);
+  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){
+    const log = gl.getShaderInfoLog(s);
+    document.getElementById('hud').textContent = 'SHADER FAIL ' + id + '\n' + log;
+    throw new Error(id + ': ' + log);
+  }
+  return s;
+}
+function link(vsId,fsId){
+  const p = gl.createProgram();
+  gl.attachShader(p, compile(gl.VERTEX_SHADER, vsId));
+  gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fsId));
+  gl.linkProgram(p);
+  if(!gl.getProgramParameter(p,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  return p;
+}
+const uni = (p,names) => { const o={}; for(const n of names) o[n]=gl.getUniformLocation(p,n); return o; };
+
+const pm = link('vs-mesh','fs-mesh');
+const um = uni(pm,['uVP','uM','uNM','uColor','uEmis','uRim','uCam','uShine','uMode','uT']);
+const A_POS = gl.getAttribLocation(pm,'aPos');
+const A_NRM = gl.getAttribLocation(pm,'aNrm');
+
+const pb = link('vs-quad','fs-bg');
+const ub = uni(pb,['uRes','uT','uKick','uInt','uBeat','uFinal']);
+
+const pf = link('vs-quad','fs-fx');
+const uf = uni(pf,['uTex','uRes','uT','uFlash','uKick','uExp','uBlur','uBeat','uInt']);
+const A_FX = gl.getAttribLocation(pf,'aP');
+
+const quadBuf = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER,quadBuf);
+gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1, 1,-1, -1,1, 1,1]),gl.STATIC_DRAW);
+
+/* ---------------- mat4 (column major) ---------------- */
+function mul(a,b){
+  const o = new Float32Array(16);
+  for(let c=0;c<4;c++) for(let r=0;r<4;r++){
+    let s=0; for(let k=0;k<4;k++) s += a[k*4+r]*b[c*4+k];
+    o[c*4+r]=s;
+  }
+  return o;
+}
+function persp(fovy,aspect,near,far){
+  const f = 1/Math.tan(fovy/2), nf = 1/(near-far);
+  return new Float32Array([f/aspect,0,0,0, 0,f,0,0, 0,0,(far+near)*nf,-1, 0,0,2*far*near*nf,0]);
+}
+function lookAt(e,t,u){
+  let zx=e[0]-t[0], zy=e[1]-t[1], zz=e[2]-t[2];
+  let l=Math.hypot(zx,zy,zz)||1; zx/=l; zy/=l; zz/=l;
+  let xx=u[1]*zz-u[2]*zy, xy=u[2]*zx-u[0]*zz, xz=u[0]*zy-u[1]*zx;
+  l=Math.hypot(xx,xy,xz)||1; xx/=l; xy/=l; xz/=l;
+  const yx=zy*xz-zz*xy, yy=zz*xx-zx*xz, yz=zx*xy-zy*xx;
+  return new Float32Array([
+    xx,yx,zx,0,
+    xy,yy,zy,0,
+    xz,yz,zz,0,
+    -(xx*e[0]+xy*e[1]+xz*e[2]), -(yx*e[0]+yy*e[1]+yz*e[2]), -(zx*e[0]+zy*e[1]+zz*e[2]), 1]);
+}
+function T(px,py,pz,rx,ry,rz,sx,sy,sz){
+  const cx=Math.cos(rx||0), sxr=Math.sin(rx||0);
+  const cy=Math.cos(ry||0), syr=Math.sin(ry||0);
+  const cz=Math.cos(rz||0), szr=Math.sin(rz||0);
+  const m00=cz*cy,             m01=cz*syr*sxr-szr*cx, m02=cz*syr*cx+szr*sxr;
+  const m10=szr*cy,            m11=szr*syr*sxr+cz*cx, m12=szr*syr*cx-cz*sxr;
+  const m20=-syr,              m21=cy*sxr,            m22=cy*cx;
+  const X=sx===undefined?1:sx, Y=sy===undefined?1:sy, Z=sz===undefined?1:sz;
+  return new Float32Array([
+    m00*X, m10*X, m20*X, 0,
+    m01*Y, m11*Y, m21*Y, 0,
+    m02*Z, m12*Z, m22*Z, 0,
+    px,py,pz, 1]);
+}
+function nm3(m){
+  const a=m[0],b=m[1],c=m[2], d=m[4],e=m[5],f=m[6], g=m[8],h=m[9],i=m[10];
+  const A=e*i-f*h, B=-(d*i-f*g), C=d*h-e*g;
+  const det=a*A+b*B+c*C || 1e-6, id=1/det;
+  const i0=A*id, i1=B*id, i2=C*id;
+  const i3=(-(b*i-c*h))*id, i4=(a*i-c*g)*id, i5=(-(a*h-b*g))*id;
+  const i6=(b*f-c*e)*id, i7=(-(a*f-c*d))*id, i8=(a*e-b*d)*id;
+  return new Float32Array([i0,i1,i2, i3,i4,i5, i6,i7,i8]);
+}
+
+/* ---------------- geometry ---------------- */
+function mesh(pos,nrm,idx){
+  const n = pos.length/3;
+  const data = new Float32Array(n*6);
+  for(let i=0;i<n;i++){
+    data[i*6  ]=pos[i*3];   data[i*6+1]=pos[i*3+1]; data[i*6+2]=pos[i*3+2];
+    data[i*6+3]=nrm[i*3];   data[i*6+4]=nrm[i*3+1]; data[i*6+5]=nrm[i*3+2];
+  }
+  const vb=gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER,vb);
+  gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
+  const ib=gl.createBuffer();
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(idx),gl.STATIC_DRAW);
+  return {vb:vb, ib:ib, n:idx.length};
+}
+function sphereMesh(seg,ring){
+  const pos=[],nrm=[],idx=[];
+  for(let y=0;y<=ring;y++){
+    const phi=y/ring*Math.PI;
+    for(let x=0;x<=seg;x++){
+      const th=x/seg*TAU;
+      const nx=Math.sin(phi)*Math.cos(th), ny=Math.cos(phi), nz=Math.sin(phi)*Math.sin(th);
+      pos.push(nx,ny,nz); nrm.push(nx,ny,nz);
+    }
+  }
+  for(let y=0;y<ring;y++) for(let x=0;x<seg;x++){
+    const a=y*(seg+1)+x, b=a+seg+1;
+    idx.push(a,b,a+1, a+1,b,b+1);
+  }
+  return mesh(pos,nrm,idx);
+}
+function boxMesh(){
+  const q=[[[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]],
+           [[1,-1,-1],[-1,-1,-1],[-1,1,-1],[1,1,-1]],
+           [[1,-1,1],[1,-1,-1],[1,1,-1],[1,1,1]],
+           [[-1,-1,-1],[-1,-1,1],[-1,1,1],[-1,1,-1]],
+           [[-1,1,1],[1,1,1],[1,1,-1],[-1,1,-1]],
+           [[-1,-1,-1],[1,-1,-1],[1,-1,1],[-1,-1,1]]];
+  const nn=[[0,0,1],[0,0,-1],[1,0,0],[-1,0,0],[0,1,0],[0,-1,0]];
+  const pos=[],nrm=[],idx=[];
+  for(let f=0;f<6;f++){
+    const b=pos.length/3;
+    for(const v of q[f]){ pos.push(v[0],v[1],v[2]); nrm.push(nn[f][0],nn[f][1],nn[f][2]); }
+    idx.push(b,b+1,b+2, b,b+2,b+3);
+  }
+  return mesh(pos,nrm,idx);
+}
+function coneMesh(seg){
+  const pos=[],nrm=[],idx=[];
+  for(let i=0;i<seg;i++){
+    const t0=i/seg*TAU, t1=(i+1)/seg*TAU;
+    const p0=[Math.cos(t0),0,Math.sin(t0)], p1=[Math.cos(t1),0,Math.sin(t1)], ap=[0,1,0];
+    const b=pos.length/3;
+    for(const v of [p0,ap,p1]){
+      pos.push(v[0],v[1],v[2]);
+      const l=Math.hypot(v[0],v[2])||1;
+      nrm.push(v[0]/l*0.68, 0.72, v[2]/l*0.68);
+    }
+    idx.push(b,b+1,b+2);
+  }
+  return mesh(pos,nrm,idx);
+}
+function torusMesh(R,r,seg,tube){
+  const pos=[],nrm=[],idx=[];
+  for(let i=0;i<=seg;i++){
+    const u=i/seg*TAU, cu=Math.cos(u), su=Math.sin(u);
+    for(let j=0;j<=tube;j++){
+      const v=j/tube*TAU, cv=Math.cos(v), sv=Math.sin(v);
+      pos.push((R+r*cv)*cu, r*sv, (R+r*cv)*su);
+      nrm.push(cu*cv, sv, su*cv);
+    }
+  }
+  for(let i=0;i<seg;i++) for(let j=0;j<tube;j++){
+    const a=i*(tube+1)+j, b=a+tube+1;
+    idx.push(a,b,a+1, a+1,b,b+1);
+  }
+  return mesh(pos,nrm,idx);
+}
+const SPHERE = sphereMesh(20,14);
+const BOX    = boxMesh();
+const CONE   = coneMesh(16);
+const TORUS  = torusMesh(1,0.16,26,8);
+
+/* ---------------- draw ---------------- */
+let bound = null;
+function bindMesh(m){
+  if(bound===m) return;
+  bound = m;
+  gl.bindBuffer(gl.ARRAY_BUFFER,m.vb);
+  gl.enableVertexAttribArray(A_POS); gl.vertexAttribPointer(A_POS,3,gl.FLOAT,false,24,0);
+  gl.enableVertexAttribArray(A_NRM); gl.vertexAttribPointer(A_NRM,3,gl.FLOAT,false,24,12);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.ib);
+}
+function part(m,model,col,emis,shine,rim,mode){
+  bindMesh(m);
+  gl.uniformMatrix4fv(um.uM,false,model);
+  gl.uniformMatrix3fv(um.uNM,false,nm3(model));
+  gl.uniform3f(um.uColor,col[0],col[1],col[2]);
+  gl.uniform3f(um.uEmis, emis?emis[0]:0, emis?emis[1]:0, emis?emis[2]:0);
+  gl.uniform3f(um.uRim,  rim?rim[0]:0,  rim?rim[1]:0,  rim?rim[2]:0);
+  gl.uniform1f(um.uShine,shine||0);
+  gl.uniform1f(um.uMode,mode||0);
+  gl.drawElements(gl.TRIANGLES,m.n,gl.UNSIGNED_SHORT,0);
+  drawCount++;
+}
+function beam(model,col,a){
+  bindMesh(CONE);
+  gl.uniformMatrix4fv(um.uM,false,model);
+  gl.uniformMatrix3fv(um.uNM,false,nm3(model));
+  gl.uniform3f(um.uColor,0,0,0);
+  gl.uniform3f(um.uEmis,col[0]*a,col[1]*a,col[2]*a);
+  gl.uniform3f(um.uRim,col[0],col[1],col[2]);
+  gl.uniform1f(um.uShine,1.0);
+  gl.uniform1f(um.uMode,0);
+  gl.drawElements(gl.TRIANGLES,CONE.n,gl.UNSIGNED_SHORT,0);
+  drawCount++;
+}
+
+function alignY(p0,p1,sx,sy,sz){
+  let yx=p1[0]-p0[0], yy=p1[1]-p0[1], yz=p1[2]-p0[2];
+  let l=Math.hypot(yx,yy,yz)||1e-6; yx/=l; yy/=l; yz/=l;
+  const ax = Math.abs(yy)>0.9 ? 1 : 0, ay = Math.abs(yy)>0.9 ? 0 : 1;
+  let xx = ay*yz, xy = -ax*yz, xz = ax*yy - ay*yx;
+  l = Math.hypot(xx,xy,xz)||1e-6; xx/=l; xy/=l; xz/=l;
+  const zx = xy*yz - xz*yy, zy = xz*yx - xx*yz, zz = xx*yy - xy*yx;
+  return new Float32Array([
+    xx*sx, xy*sx, xz*sx, 0,
+    yx*sy, yy*sy, yz*sy, 0,
+    zx*sz, zy*sz, zz*sz, 0,
+    (p0[0]+p1[0])*0.5, (p0[1]+p1[1])*0.5, (p0[2]+p1[2])*0.5, 1]);
+}
+/* sealed bone: capsule + joint spheres at both ends so manifolds never float */
+function sealed(base,p,r,col,emis,shine,rim){
+  part(SPHERE, mul(base,T(p[0],p[1],p[2],0,0,0,r,r*0.96,r)), col, emis, shine, rim);
+}
+function bone(base,p0,p1,r0,r1,col,emis,shine,rim){
+  const dx=p1[0]-p0[0], dy=p1[1]-p0[1], dz=p1[2]-p0[2];
+  const len=Math.hypot(dx,dy,dz), r=(r0+r1)*0.5;
+  part(SPHERE, mul(base, alignY(p0,p1,Math.max(r,0.012),(len*0.5+r*0.85),Math.max(r,0.012))), col, emis, shine, rim);
+  sealed(base,p0,r0,col,emis,shine,rim);
+  sealed(base,p1,r1,col,emis,shine,rim);
+}
+
+/* ---------------- palette ---------------- */
+const FROG_S=[0.40,0.94,0.28], FROG_D=[0.13,0.42,0.10], FROG_B=[0.90,0.98,0.66], INK=[0.02,0.06,0.02];
+const EYE_W=[0.97,0.95,0.80], TEETH=[1.00,0.45,0.55];
+const TUR_S=[0.46,0.82,0.42], TUR_D=[0.26,0.54,0.25], SH1=[0.14,0.52,0.20], SH2=[0.05,0.24,0.09];
+const SAL=[0.93,0.33,0.09], SAL_D=[0.53,0.16,0.04], SAL_L=[0.99,0.46,0.14], CREST=[1.00,0.74,0.20];
+const RIM_G=[0.30,1.00,0.40], RIM_O=[1.00,0.50,0.14], RIM_C=[0.35,0.90,1.00];
+const AXO_S=[0.98,0.55,0.72], AXO_D=[0.72,0.22,0.42], AXO_B=[1.00,0.82,0.88], GILLF=[1.00,0.30,0.45];
+const CRAB_S=[0.95,0.30,0.16], CRAB_D=[0.55,0.14,0.06], SHELL1=[0.70,0.16,0.10], SHELL2=[0.30,0.07,0.05];
+const OCT_S=[0.45,0.30,0.95], OCT_D=[0.25,0.12,0.55], OCT_B=[0.70,0.85,1.00], SUCK=[0.90,0.95,1.00];
+const ANGL_S=[0.24,0.30,0.42], ANGL_D=[0.10,0.13,0.22], ANGL_B=[0.85,0.92,0.78], LURE=[1.00,0.85,0.35];
+const TURT_S=[0.35,0.72,0.34], TURT_D=[0.16,0.38,0.18], TURT_B=[0.82,0.94,0.60];
+const MANT_S=[0.95,0.35,0.20], MANT_D=[0.55,0.14,0.10], MANT_B=[0.30,1.00,0.85], STALK=[1.00,0.60,0.20];
+const RIM_A=[1.00,0.35,0.60], RIM_R=[1.00,0.32,0.12], RIM_V=[0.55,0.45,1.00];
+
+/* ---- procedural choreography, semi-random within limits ----
+   Every 4-bar phrase rolls one move per dancer (seeded, so it grooves
+   with the music instead of flailing). Moves blend in/out over the
+   phrase so joints never snap. Limits clamp jump / spin / lean. */
+const MOVES_F = ['JUMP','SPIN','SWEEP','SHUFFLE','POSE'];
+const MOVES_T = ['DIP','SHUFFLE','NOD','SHAKE','POSE'];
+const MOVES_S = ['REAR','LASH','SLIDE','WAVE','POSE'];
+function phraseOf(bp){ return Math.floor(bp/16); } // one move per 4 bars
+function pickMove(list, ph, salt){
+  const h = hash(ph*17.31+salt*7.77);
+  return list[Math.floor(h*list.length)%list.length];
+}
+function phraseBlend(bp){
+  const f = fract(bp/16); // 0..1 across the phrase
+  return { in:sstep(0.0,0.18,f)*(1-sstep(0.82,1.0,f)), f:f };
+}
+function trio(bp,E){
+  const ph = phraseOf(bp), bl = phraseBlend(bp);
+  const moveF = pickMove(MOVES_F, ph, 1.7);
+  const moveT = pickMove(MOVES_T, ph, 4.2);
+  const moveS = pickMove(MOVES_S, ph, 9.1);
+  GAME.moveF = moveF; GAME.moveT = moveT; GAME.moveS = moveS;
+  const wave  = Math.sin(bp*Math.PI*0.5);
+  const unison= Math.exp(-fract(bp*0.25)*4.5)*(0.35+0.65*E);
+  const lift  = sstep(0.80,0.98,fract(bp*0.25))*(0.4+0.6*E);
+  // hype decays toward energy baseline, pops on unison hits + stunts
+  const hit = Math.exp(-fract(bp*0.5)*6.0)*E;
+  GAME.hype += ((0.30+0.75*E)-GAME.hype)*0.02 + hit*0.012;
+  /* decay happens once per frame in frame(), not here (trio runs 3x/frame) */
+  if(hit>0.55 && bp-GAME.lastHit>0.4){ GAME.combo++; GAME.lastHit=bp; }
+  if(hit<0.1 && E<0.4) GAME.combo=Math.max(0,GAME.combo-0.02);
+  return {wave:wave, unison:unison, lift:lift, moveF:moveF, moveT:moveT, moveS:moveS, blend:bl.in, ph:ph};
+}
+
+/* ==================================================================
+   VENUE
+   ================================================================== */
+function drawVenue(t,E,ke,sec,partyHue){
+  part(BOX, T(0,-0.06,0, 0,0,0, 4.6,0.06,3.6), [0.004,0.016,0.022], null, 0.14, hueC(partyHue+0.55), 1);
+  /* crisp neon grid inlay: tight lines, not fog */
+  for(let gx=-4;gx<=4;gx++)
+    part(BOX, T(gx*0.5,0.004,0.30, 0,0,0, 0.008,0.004,1.5), [0,0,0], [hueC(partyHue)[0]*0.30,hueC(partyHue)[1]*0.30,hueC(partyHue)[2]*0.30], 1.0, hueC(partyHue));
+  for(let gz=-1;gz<=2;gz++)
+    part(BOX, T(0,0.004,-0.3+gz*0.5, 0,0,0, 2.2,0.004,0.008), [0,0,0], [hueC(partyHue+0.5)[0]*0.28,hueC(partyHue+0.5)[1]*0.28,hueC(partyHue+0.5)[2]*0.28], 1.0, hueC(partyHue+0.5));
+  part(BOX, T(0,0.02,-0.60, 0,0,0, 3.20,0.04,1.20), [0.014,0.012,0.024], null, 0.25, hueC(partyHue+0.1));
+  /* side totems: sharp pillars that frame the trio */
+  for(const s of [-1,1]){
+    const c=hueC(partyHue+(s>0?0.25:0.75));
+    part(BOX, T(s*2.15,0.55,0.30, 0,0,0, 0.10,0.55,0.10), [0.03,0.03,0.05], [c[0]*0.10,c[1]*0.10,c[2]*0.10], 0.7, c);
+    part(SPHERE, T(s*2.15,1.22,0.30, 0,0,0, 0.075,0.075,0.075), [0.05,0.05,0.08], [c[0]*0.55,c[1]*0.55,c[2]*0.55], 1.0, c);
+  }
+  part(BOX, T(0,1.05,-2.30, 0,0,0, 2.35,0.85,0.05), [0.004,0.030,0.045], [0.0+0.02*ke*E,0.10+0.14*E,0.14+0.16*E], 0.25, hueC(partyHue+0.55), 2);
+  for(const s of [-1,1]){
+    part(BOX, T(s*1.75,2.42,-0.35, 0,0,0, 0.05,0.05,1.25), [0.10,0.10,0.13], null, 0.6, RIM_C);
+    part(BOX, T(s*1.75,1.2,-2.25, 0,0,0, 0.05,1.22,0.05), [0.08,0.08,0.10], null, 0.5, RIM_C);
+  }
+  part(BOX, T(0,2.42,-0.35, 0,0,0, 1.75,0.045,0.045), [0.09,0.09,0.12], null, 0.6, RIM_C);
+  for(const s of [-1,1]){
+    const base = mul(T(s*1.62,0.0,-0.42, 0, s*0.32, 0, 1,1,1), T(0,0,0,0,0,0,1,1,1));
+    part(BOX, mul(base,T(0,0.30,0, 0,0,0, 0.24,0.30,0.22)), [0.045,0.045,0.06], null, 0.5, hueC(partyHue+0.35));
+    part(BOX, mul(base,T(0,0.85,0, 0,0,0, 0.20,0.24,0.19)), [0.040,0.040,0.055], null, 0.5, hueC(partyHue+0.35));
+    const pump = 1+0.22*ke;
+    part(CONE, mul(base,T(0,0.30,0.20, Math.PI/2,0,0, 0.15*pump,0.10,0.15*pump)), [0.02,0.02,0.03], [0.05,0.02,0.14], 0.9, hueC(partyHue+0.15));
+    part(CONE, mul(base,T(0,0.85,0.17, Math.PI/2,0,0, 0.09*pump,0.07,0.09*pump)), [0.02,0.02,0.03], [0.02,0.05,0.16], 0.9, RIM_C);
+  }
+  part(SPHERE, T(0,2.18,-0.42, t*0.5, t*0.7, 0, 0.20,0.20,0.20), [0.62,0.66,0.78], [0.30,0.34,0.52], 1.0, [1,1,1]);
+  part(SPHERE, T(0,2.60,-0.42, 0,0,0, 0.018,0.42,0.018), [0.3,0.3,0.35], null, 0.4, null);
+  /* octopus headline riser: front-right plinth so it owns the frame */
+  part(BOX, T(STAGE.salX,0.035,0.30, 0,0,0, 0.62,0.035,0.55), [0.05,0.04,0.06], null, 0.6, RIM_O);
+  part(BOX, T(STAGE.salX,0.006,0.30, 0,0,0, 0.66,0.006,0.59), [0,0,0], [RIM_O[0]*0.5,RIM_O[1]*0.5,RIM_O[2]*0.5], 1.0, RIM_O);
+}
+
+function drawCrowd(t,E,ke,bp,partyHue){
+  for(let row=0;row<3;row++){
+    const z = -0.95 - row*0.36;
+    const n = 11;
+    for(let i=0;i<n;i++){
+      const x = (i-(n-1)/2)*0.42 + (row%2?0.11:0);
+      const h = hash(i*3.7+row*13.1);
+      const ph = h*TAU;
+      const sp = 0.5+Math.floor(h*3)*0.25;
+      const bob = 0.5+0.5*Math.sin(t*TAU*sp+ph);
+      const pump = Math.exp(-fract(bp)*3.0)*(0.45+0.75*E);
+      const sc = 0.86-0.09*row;
+      const yb = bob*0.05*sc + pump*0.03*sc;
+      const lean = 0.10*Math.sin(t*1.7+ph);
+      const base = T(x, yb, z, lean*0.4, 0, lean, 1,1,1);
+      const body=[0.007,0.005,0.013], rim=hueC(fract(h*0.7+partyHue));
+      part(BOX,  mul(base,T(0,0.30*sc,0, 0,0,0, 0.085*sc,0.19*sc,0.06*sc)), body, null, 0.22, rim);
+      part(SPHERE,mul(base,T(0,0.52*sc,0.01, 0,0,0, 0.075*sc,0.082*sc,0.075*sc)), body, null, 0.26, rim);
+      for(const s of [-1,1]){
+        const up = 0.55 + 1.15*pump*(0.55+0.45*Math.sin(ph+bp*TAU));
+        part(SPHERE, mul(base,T(s*0.115*sc, (0.34+up*0.30)*sc, 0.02, 0,0, s*(0.45+up*0.55), 0.030*sc,0.135*sc,0.030*sc)), body, null, 0.28, rim);
+      }
+      part(BOX, mul(base,T(0,0.13*sc,0.055*sc, 0,0,0, 0.055*sc,0.02*sc,0.02*sc)), [0.10,0.10,0.16], [0.05,0.05,0.10], 0.8, rim);
+    }
+  }
+}
+
+function drawLasers(t,E,partyHue,sec){
+  const n = 5;
+  for(let i=0;i<n;i++){
+    const f = i/(n-1);
+    const ang = Math.sin(t*(0.7+0.5*f)+i*0.9)*(0.55+0.45*E);
+    const px = (f-0.5)*3.1;
+    const h = hueC(fract(partyHue + f*0.6 + t*0.05));
+    const m = mul(T(px,2.36,-0.35, 0.30*Math.sin(t*0.9+i), ang, 0, 1,1,1),
+                  T(0,0,0, Math.PI*0.72, 0, 0, 0.042,2.9+0.8*E,0.042));
+    bindMesh(CONE);
+    gl.uniformMatrix4fv(um.uM,false,m);
+    gl.uniformMatrix3fv(um.uNM,false,nm3(m));
+    gl.uniform3f(um.uColor,0,0,0);
+    gl.uniform3f(um.uEmis,h[0]*0.28,h[1]*0.28,h[2]*0.28);
+    gl.uniform3f(um.uRim,h[0],h[1],h[2]);
+    gl.uniform1f(um.uShine,1.0);
+    gl.uniform1f(um.uMode,0);
+    gl.drawElements(gl.TRIANGLES,CONE.n,gl.UNSIGNED_SHORT,0);
+  }
+}
+
+function drawRings(bp,E,ke){
+  for(let k=0;k<3;k++){
+    const p = fract(bp*0.5 - k*0.22);
+    const r = 0.25 + p*2.4;
+    const a = (1-p)*(1-p)*E*0.8;
+    if(a<=0.01) continue;
+    const h = hueC(fract(bp*0.25+k*0.2));
+    part(TORUS, T(0,0.02,-0.05, 0,0,0, r,r*0.75,r*0.9), [0,0,0], [h[0]*a*0.7,h[1]*a*0.7,h[2]*a*0.7], 1.0, h);
+  }
+}
+
+function drawProps(t,E,ke,partyHue){
+  part(BOX, T(0,0.30,-1.15, 0,0,0, 0.92,0.28,0.34), [0.045,0.045,0.065], null, 0.55, hueC(partyHue+0.2));
+  part(BOX, T(0,0.60,-1.15, 0,0,0, 0.94,0.028,0.36), [0.10,0.10,0.14], [0.02,0.02,0.05], 0.85, [1,1,1]);
+  for(const s of [-1,1]){
+    part(SPHERE, T(s*0.40,0.625,-1.15, 0,0,0, 0.17,0.012,0.17), [0.06,0.06,0.08], null, 0.95, [1,1,1]);
+    part(BOX, T(s*0.40,0.648,-1.15, 0,t*2.6*s,0, 0.012,0.010,0.150), [0,0,0], hueC(fract(partyHue+0.5+0.2*s)), 1.0, [1,1,1]);
+  }
+  for(const s of [-1,1])
+    part(BOX, T(s*1.30,0.11,0.42, 0,s*0.55,0, 0.24,0.10,0.18), [0.05,0.05,0.065], null, 0.4, hueC(partyHue+0.65));
+  for(const s of [-1,1]){
+    const c=hueC(partyHue);
+    part(BOX, T(s*1.98,0.006,0.30, 0,0,0, 0.028,0.006,1.45), [0,0,0], [c[0]*0.55,c[1]*0.55,c[2]*0.55], 1.0, c);
+  }
+  for(let i=0;i<9;i++){
+    const f=i/8, h=hueC(fract(partyHue+f*0.9));
+    part(SPHERE, T((f-0.5)*3.1, 2.30-0.12*Math.sin(f*Math.PI), -2.15, 0,0,0, 0.040,0.040,0.040), [1,1,1], [h[0]*0.34,h[1]*0.34,h[2]*0.34], 1.0, h);
+  }
+  for(const s of [-1,1]) for(let k=0;k<2;k++){ /* crisp haze: fewer, smaller, denser puffs */
+    const ph=fract(t*0.30+k*0.5+(s>0?0.1:0));
+    const y=0.15+ph*1.5, r=0.06+ph*0.13;
+    part(SPHERE, T(s*(1.55-ph*0.35), y, -0.95, 0,0,0, r,r*0.9,r), [0.05,0.05,0.09], [(1-ph)*0.030,(1-ph)*0.024,(1-ph)*0.055], 0.15, [0.25,0.25,0.40]);
+  }
+}
+
+/* Sulfuric vents: chimneys rooted in the seafloor that erupt with the music.
+   Breakdowns simmer (steady bubble streams + faint shimmer), drops blow the
+   stack (tall sulfur plume + jet + floor glow). Constant rising bubbles sell
+   the underwater read even when the kit goes quiet. */
+function drawVents(t,bp,E,ke,sec,partyHue){
+  const drop = (sec===2||sec===5||sec===9) ? 1 : 0;
+  const pop = ke*(0.35+0.65*E) + GAME.burst*0.9 + (GAME.stuntFlash||0)*0.45;
+  const ROCK=[0.030,0.034,0.048], SULF=[0.85,0.62,0.08];
+  const vents=[
+    {x:-1.85, z:-1.25, h:0.62, r:0.16, seed:0.00},
+    {x:-0.70, z:-1.55, h:0.85, r:0.20, seed:0.37},
+    {x: 0.80, z:-1.50, h:0.72, r:0.17, seed:0.61},
+    {x: 1.90, z:-1.05, h:0.50, r:0.14, seed:0.83}
+  ];
+  for(const v of vents){
+    const hP = v.h*(1 + 0.16*ke*E + 0.38*GAME.burst + drop*0.18);
+    const topY = hP + 0.02;
+    // chimney: two stacked cones growing straight out of the floor (base at y=0)
+    part(CONE, T(v.x, hP*0.30, v.z, 0,0,0, v.r, hP*0.34, v.r), ROCK, null, 0.5, hueC(partyHue+0.55));
+    part(CONE, T(v.x, hP*0.70, v.z, 0,0,0, v.r*0.70, hP*0.34, v.r*0.70), ROCK, null, 0.55, hueC(partyHue+0.55));
+    // sulfur collar + hot mouth cap, brightness follows the music
+    const heat = clamp(0.25 + pop*1.1 + drop*0.45, 0, 1.6);
+    part(TORUS, T(v.x, topY, v.z, 0,0,0, v.r*0.62, v.r*0.62, v.r*0.40), [0.05,0.04,0.01], [SULF[0]*heat*0.55,SULF[1]*heat*0.55,SULF[2]*heat*0.55], 0.9, SULF);
+    part(SPHERE, T(v.x, topY+0.012, v.z, 0,0,0, v.r*0.55, v.r*0.22, v.r*0.55), [0.06,0.045,0.01], [SULF[0]*heat,SULF[1]*heat,SULF[2]*heat], 1.0, SULF);
+    // floor glow disc: vent mouth lights the seafloor when it pops
+    if(pop>0.03)
+      part(SPHERE, T(v.x, 0.008, v.z, 0,0,0, v.r*1.9, 0.004, v.r*1.9), [0,0,0], [SULF[0]*pop*0.35,SULF[1]*pop*0.35,SULF[2]*pop*0.30], 1.0, SULF);
+    // eruption jet: visible column only when the music pops
+    const jetA = clamp(pop*0.55 + drop*0.25 - 0.12, 0, 1.1);
+    if(jetA>0.02){
+      const jetH = 0.45 + 0.75*pop + drop*0.55;
+      beam(mul(T(v.x, topY+jetH*0.5, v.z, 0.06*Math.sin(t*2.1+v.seed*9.0),0,0, 1,1,1),
+               T(0,0,0, 0,0,0, 0.055+0.05*pop, jetH, 0.055+0.05*pop)),
+           [1.0,0.72,0.18], jetA*0.5);
+    }
+    // smoke puffs: rise + spread + cool as they climb, reach farther on drops
+    for(let k=0;k<8;k++){
+      const h1=hash(v.seed*91.7+k*7.3), h2=hash(v.seed*57.1+k*3.1);
+      const rise = 0.85 + 0.80*drop + 0.55*Math.min(1.2,pop);
+      const ph = fract(t*(0.22+0.30*Math.min(1.2,pop)+0.18*drop)+h1);
+      const y = topY + 0.05 + ph*rise;
+      const drift = ph*ph*(0.25+0.20*h2);
+      const x = v.x + drift*Math.sin(t*0.9+h1*6.28) + ph*0.12*(h2-0.5);
+      const z = v.z + drift*0.6*Math.cos(t*0.7+h2*6.28);
+      const r = v.r*(0.28+ph*0.85);
+      const fade = (1-ph)*(1-ph);
+      const a = fade*(0.22+0.75*Math.min(1.2,pop)+drop*0.35);
+      if(a<=0.015) continue;
+      part(SPHERE, T(x, y, z, 0,0,0, r, r*0.9, r),
+           [0.05,0.045,0.035], [SULF[0]*a*0.7, SULF[1]*a*0.55, 0.10*a+0.10*fade*E], 0.2, SULF);
+    }
+    // bubble streams: always on, even in breakdowns — the underwater tell
+    for(let k=0;k<5;k++){
+      const h1=hash(v.seed*31.7+k*11.3);
+      const ph = fract(t*(0.35+0.10*h1)+h1*3.0);
+      const y = 0.05 + ph*2.1;
+      const x = v.x + 0.06*Math.sin(t*1.7+h1*6.28+ph*5.0) + ph*0.15*(h1-0.5);
+      const z = v.z + 0.10*ph + 0.05*Math.cos(t*1.3+h1*6.28);
+      const r = 0.012 + 0.020*ph + 0.008*h1;
+      const tw = 0.35 + 0.65*Math.abs(Math.sin(t*3.0+h1*20.0));
+      part(SPHERE, T(x, y, z, 0,0,0, r, r, r),
+           [0.10,0.16,0.20], [0.30*tw*(0.5+0.5*E), 0.55*tw*(0.5+0.5*E), 0.65*tw], 0.9, [0.5,0.8,0.9]);
+    }
+  }
+}
+
+function drawSpots(t,bp,E){
+  const xs=[crabX,axoX,octX], hs=[0.35,0.55,0.06];
+  const boost=[0.7,1.35,1.15]; /* frog lead brightest, sal co-star */
+  for(let i=0;i<3;i++){
+    const sway=0.13*Math.sin(t*0.6+i*2.0);
+    const h=hueC(hs[i]+0.03*Math.sin(t*0.4+i));
+    beam(mul(T(xs[i]+sway,2.34,-0.35, 0.20*Math.sin(t*0.5+i),0.35*Math.sin(t*0.33+i*2),0,1,1,1),
+             T(0,0,0, Math.PI,0,0, 0.16,1.95,0.16)), h, (0.38+0.48*E)*boost[i]);
+  }
+  for(let i=0;i<3;i++){
+    const h=hueC(hs[i]);
+    const k=E*(0.55+0.45*Math.abs(Math.sin(bp*Math.PI)))*boost[i];
+    part(SPHERE, T(xs[i],0.006,0.14+i*0.02, 0,0,0, 0.50,0.004,0.38), [0,0,0],
+         [h[0]*0.30*k,h[1]*0.30*k,h[2]*0.30*k], 1.0, h);
+  }
+}
+
+function drawConfetti(t,E,partyHue){
+  const hypeFire = GAME.burst*0.9 + GAME.hype*0.35;
+  if(E<0.35 && hypeFire<0.25) return;
+  for(let i=0;i<64;i++){
+    const h1=hash(i*1.7), h2=hash(i*3.3), h3=hash(i*5.1);
+    const y=2.35-fract(t*0.16+h1)*2.6;
+    if(y<0.03) continue;
+    const x=(h2-0.5)*3.6+0.12*Math.sin(t*1.1+h3*6.0);
+    const z=-0.15+(h3-0.5)*1.7+0.10*Math.sin(t*0.8+h2*6.0);
+    const c=hueC(fract(h1+partyHue*0.5));
+    part(BOX, T(x,y,z, t*2.4+h1*6.0, t*1.7+h2*6.0, 0, 0.024,0.004,0.030), [0,0,0], [c[0]*0.8,c[1]*0.8,c[2]*0.8], 0.9, c);
+  }
+}
+
+function drawPyro(t,bp,E,sec){
+  if(sec!==2 && sec!==5 && sec!==9) return;
+  const k=Math.max(0,1-fract(bp*0.5)*1.5)*(0.35+0.65*E);
+  if(k<=0.02) return;
+  for(let i=0;i<4;i++){
+    const s=i<2?-1:1, off=(i%2)?1.58:0.78;
+    const h=hueC(fract(0.10+i*0.22+t*0.05));
+    beam(mul(T(s*off,0.020,0.52, 0,0.30*s,0,1,1,1), T(0,0,0, 0,0,0, 0.095,1.55*k+0.15,0.095)), h, 0.45+0.55*k);
+  }
+}
+
+/* ==================================================================
+   DANCERS — clean manifolds, tattoo trim, shared choreography
+   ================================================================== */
+const SAL_SKIN=[0.10,0.075,0.055], SAL_SPOT=[0.96,0.58,0.05], SAL_FIN=[0.62,0.26,0.05], GILL=[0.82,0.22,0.16];
+
+/* FROG — charismatic LEAD MAN. Big jumps + huge arm sweeps are BACK,
+   but with showmanship nuance: anticipation squash, hang-time stretch,
+   eye-squash on landing, throat-puff on kick, winks and poses per phrase. */
+/* AXOLOTL — charismatic LEAD. Reserved groove turned showman: anticipation
+   squash, hang-time stretch, eye-squash on landing, surge, jaw-chomp, fin-flap. */
+function drawAxolotl(bp,E,ke,se){
+  // MANTA RAY — new lead pick. Unmistakable diamond + wings + horns + whip tail.
+  // Hypnotic swim: slow orbit, wing-flap on the kick, barrel-roll stunts.
+  const g = trio(bp,E);
+  const mv = g.moveF, bl = 0.35+0.65*g.blend;
+  const stunt = GAME.stuntF + GAME.burst*0.8;
+  const beat=0.5+0.5*Math.sin(bp*TAU);
+  // hypnotic swim path: wide lissajous around center, tied to phrase
+  const swx = 0.38*Math.sin(bp*Math.PI*0.25+1.0)*(0.35+0.65*E);
+  const swy = 0.20*Math.sin(bp*Math.PI*0.5+0.4)*(0.35+0.65*E);
+  const swz = 0.22*Math.cos(bp*Math.PI*0.25)*(0.35+0.65*E);
+  const velx = 0.38*Math.PI*0.25*Math.cos(bp*Math.PI*0.25+1.0)*(0.35+0.65*E);
+  let spin = 0;
+  if(Math.floor(bp/4)%4===3) spin += TAU*sstep(0.10,0.88,fract(bp*0.5+0.25));
+  if(mv==='SPIN') spin += TAU*sstep(0.08,0.90,fract(bp/16));
+  spin += stunt*TAU*sstep(0.0,0.7,fract(bp*0.5));
+  const yaw = -0.25*Math.sin(bp*Math.PI*0.25+1.0)*bl + spin + 0.15*velx;
+  const pitch = 0.10*E*Math.sin(bp*0.5*Math.PI+1.0) - 0.12*swy;
+  const roll = -0.30*velx*bl + stunt*1.2*Math.sin(bp*Math.PI) + 0.10*Math.sin(bp*Math.PI*0.25);
+  const sc = 1.30 + 0.06*GAME.hype;
+  // brief front-row visit: stunt + SWEEP phrase + kick pulse dart toward camera (+z), then fall back
+  const lunge = stunt*0.55 + (mv==='SWEEP'?g.blend*0.40*E:0) + 0.10*ke*E;
+  const mx = clamp(axoX+swx, -1.6, 1.6);
+  const my = clamp(0.78+swy+lunge*0.18, 0.35, 1.45);
+  const mz = clamp(0.55+swz+lunge, -0.70, 1.55);
+  const base=mul(T(mx, my, mz, pitch,yaw,roll, sc,sc,sc), T(0,0,0,0,0,0,1,1,1));
+  const bob=0.018*ke - 0.020*g.unison;
+  const flap = Math.sin(bp*Math.PI)*(0.45+0.55*E) + stunt*1.4 + 0.20*ke;
+  // body: flat diamond disc, dark back + white belly
+  part(SPHERE, mul(base,T(0,bob,0.0, 0,0,0, 0.300,0.085,0.330)), ANGL_D, [0.010,0.020,0.030], 0.46, RIM_A);
+  part(SPHERE, mul(base,T(0,bob-0.055,0.02, 0,0,0, 0.240,0.060,0.260)), ANGL_B, [0.030,0.030,0.025], 0.34, RIM_A);
+  part(SPHERE, mul(base,T(0,bob+0.01,0.22, 0,0,0, 0.170,0.075,0.150)), ANGL_S, [0.010,0.020,0.030], 0.48, RIM_A);
+  sealed(base,[0,bob,0.05],0.20,ANGL_S,[0.010,0.020,0.030],0.40,RIM_A);
+  // back spots: white dots scattered — manta tell
+  for(let si=0;si<7;si++){
+    const sx=((si*0.37)%1-0.5)*0.34, sz=((si*0.61)%1-0.5)*0.38-0.02;
+    part(SPHERE, mul(base,T(sx,bob+0.075,sz, 0,0,0, 0.022,0.012,0.022)), ANGL_B, [0.05,0.05,0.04], 0.5, RIM_A);
+  }
+  // cephalic horns: two curled lobes flanking the mouth — instant manta read
+  for(const sd of [-1,1]){
+    bone(base,[sd*0.09,bob+0.0,0.30],[sd*0.13,bob-0.02,0.40],0.050,0.042,ANGL_S,null,0.36,RIM_A);
+    sealed(base,[sd*0.13,bob-0.02,0.40],0.048,ANGL_S,null,0.36,RIM_A);
+    part(SPHERE, mul(base,T(sd*0.14,bob-0.03,0.45, 0,0,0, 0.040,0.035,0.055)), ANGL_D, null, 0.38, RIM_A);
+  }
+  // smiling mouth + big friendly eyes on the front
+  part(BOX, mul(base,T(0,bob-0.045,0.355, 0,0,0.0, 0.120,0.014,0.014)), INK, null, 0.45, RIM_A);
+  const blink = (fract(bp*0.23)>0.96)?0.25:1.0;
+  for(const sd of [-1,1]){
+    part(SPHERE, mul(base,T(sd*0.155,bob+0.045,0.26, 0,0,0, 0.058,0.052,0.050)), ANGL_D, null, 0.54, RIM_A);
+    part(SPHERE, mul(base,T(sd*0.160,bob+0.048,0.295, 0,0,0, 0.044,0.040*blink,0.030)), EYE_W, [0.060,0.060,0.050], 0.75, [1,1,1]);
+    part(SPHERE, mul(base,T(sd*0.163,bob+0.050,0.314, 0,0,0, 0.018,0.018*blink,0.011)), INK, null, 0.90, [0.3,0.3,0.35]);
+    part(SPHERE, mul(base,T(sd*0.166,bob+0.058,0.320, 0,0,0, 0.006,0.006,0.005)), [1,1,1], [1,1,1], 1.0, [1,1,1]);
+  }
+  // wings: root->mid->tip CHAINED with overlapping joints, flap on kick
+  for(const sd of [-1,1]){
+    const w = flap*(sd>0?1:1);
+    const root=[sd*0.20,bob,0.02];
+    const mid=[sd*0.48,bob+0.10*w,0.0];
+    const tip=[sd*0.78,bob+0.22*w-0.03*Math.abs(w),-0.04];
+    bone(base,root,mid,0.085,0.062,ANGL_D,null,0.36,RIM_A);
+    sealed(base,mid,0.062,ANGL_D,null,0.36,RIM_A);
+    bone(base,mid,tip,0.062,0.028,ANGL_S,null,0.38,RIM_A);
+    sealed(base,tip,0.028,ANGL_S,null,0.38,RIM_A);
+    part(SPHERE, mul(base,T((root[0]+mid[0])*0.5,(root[1]+mid[1])*0.5,(root[2]+mid[2])*0.5, 0,0,sd*0.25*w, 0.170,0.030,0.150)), ANGL_D, null, 0.40, RIM_A);
+    part(SPHERE, mul(base,T((mid[0]+tip[0])*0.5,(mid[1]+tip[1])*0.5,(mid[2]+tip[2])*0.5, 0,0,sd*0.35*w, 0.150,0.022,0.110)), ANGL_S, null, 0.42, RIM_A);
+    part(SPHERE, mul(base,T(tip[0]+sd*0.06,tip[1]+0.02*w,tip[2], 0,0,0, 0.045,0.018,0.060)), ANGL_S, null, 0.44, RIM_A);
+  }
+  // whip tail: single hair-thin filament, long and lazy — no beads, no clubs
+  const wag = 0.10*Math.sin(bp*Math.PI*0.5-0.6)*E + stunt*0.12*Math.sin(bp*Math.PI);
+  const tailR = 0.011+0.004*E;
+  let tp=[0,bob-0.01,-0.30];
+  const segs=[[0,bob-0.015,-0.48],[wag*0.4,bob-0.020,-0.66],[wag*0.7,bob-0.025,-0.84],[wag,bob-0.03,-1.00]];
+  for(const np of segs){
+    part(SPHERE, mul(base, alignY(tp,np,tailR,(Math.hypot(np[0]-tp[0],np[1]-tp[1],np[2]-tp[2])*0.5+tailR*0.9),tailR)), ANGL_D, null, 0.30, RIM_A);
+    tp=np;
+  }
+  // lure glow kept as charm: tiny light under the mouth
+  const sway = 0.10*Math.sin(bp*TAU*0.5);
+  part(SPHERE, mul(base,T(sway*0.3,bob-0.10,0.30, 0,0,0, 0.028,0.028,0.028)), LURE, [0.9,0.55,0.10], 0.9, [1,0.8,0.3]);
+  const tOn=Math.max(sstep(0.55,0.95,se), stunt*0.9, GAME.burst*0.7);
+  if(tOn>0.02)
+    part(SPHERE, mul(base,T(0.020+0.075*tOn,bob,0.40+0.22*tOn, 0,0,0, 0.020,0.018,0.110*tOn+0.020)), TEETH, [0.22,0.05,0.10], 0.85, [1,0.4,0.5]);
+}
+
+
+
+
+/* CRAB — stoic elder. Low wide stance, slow weight-shift, claw-bob on kick. */
+function drawCrab(bp,E,ke,se,intensity){
+  // SEA TURTLE — stoic elder. Dome shell + rim + 4 flippers. Slow weight-shift.
+  const g = trio(bp,E);
+  const mv = g.moveT;
+  const stunt = GAME.stuntT + GAME.burst*0.6;
+  const waveD = Math.sin((bp+0.4)*Math.PI*0.5);
+  const bob = 0.5+0.5*Math.sin(bp*Math.PI*0.5);
+  let rock = 0.12*(0.4+0.6*E)*waveD - 0.06*g.unison;
+  let nod  = 0.045*Math.sin(bp*Math.PI*0.5+0.6)*(0.4+0.6*E);
+  let stompBoost = 0;
+  if(mv==='DIP'){ rock -= 0.10*g.blend*E; }
+  if(mv==='SHAKE'){ rock += 0.10*Math.sin(bp*Math.PI*2.0)*g.blend*E; nod += 0.03*Math.sin(bp*Math.PI*2.0)*g.blend; }
+  if(mv==='NOD'){ nod += 0.06*Math.abs(Math.sin(bp*Math.PI))*g.blend*E; }
+  if(mv==='SHUFFLE'){ stompBoost = 1.0*g.blend; }
+  if(mv==='POSE'){ nod -= 0.04*g.blend; rock *= 0.4; }
+  rock += stunt*0.15*Math.sin(bp*Math.PI*2.0); nod += stunt*0.08;
+  const yaw = 0.30*Math.sin(bp*Math.PI*0.25)+0.10*waveD;
+  const tswx = 0.22*Math.sin(bp*Math.PI*0.125+2.0)*(0.35+0.65*E);
+  const tswy = 0.30+0.10*Math.sin(bp*Math.PI*0.25)*(0.35+0.65*E)+0.03*stunt;
+  const tswz = 0.10*Math.cos(bp*Math.PI*0.125+0.5)*(0.35+0.65*E);
+  const tlunge = stunt*0.40 + (mv==='DIP'?g.blend*0.30*E:0) + 0.08*ke*E;
+  const tx = clamp(crabX+tswx, -1.9, 1.9);
+  const ty = clamp(tswy+0.016*E*bob-0.030*g.unison+tlunge*0.12, 0.18, 1.20);
+  const tz = clamp(-0.06+tswz+tlunge, -0.75, 1.45);
+  const base=mul(T(tx, ty, tz, 0.06*Math.sin(bp*Math.PI*0.25), yaw-0.20*Math.cos(bp*Math.PI*0.125+2.0)*g.blend, rock, 1.18,1.18,1.18), T(0,0,0,0,0,0,1,1,1));
+  const flap = Math.sin(bp*Math.PI)*(0.35+0.65*E) + stunt*1.2 + stompBoost*0.5*Math.sin(bp*Math.PI*2.0);
+  part(SPHERE, mul(base,T(0,0.175,0.005, 0,0,0, 0.300,0.075,0.250)), TURT_B, null, 0.28, RIM_R);
+  part(TORUS, mul(base,T(0,0.225,0.000, 0,0,0, 0.330,0.330,0.300)), TURT_D, null, 0.40, RIM_R);
+  part(SPHERE, mul(base,T(0,0.330,-0.015, 0,0,0, 0.345,0.215,0.290)), TURT_S, [0.008,0.020,0.006], 0.52, RIM_R);
+  for(let i=0;i<4;i++)
+    part(SPHERE, mul(base,T(0,0.505-i*0.012,-0.14+i*0.095, 0.15*i,0,0, 0.085,0.028,0.075)), TURT_D, null, 0.48, RIM_R);
+  for(const sd of [-1,1]) for(let i=0;i<3;i++)
+    part(SPHERE, mul(base,T(sd*0.155,0.44,-0.09+i*0.10, 0,0,sd*0.2, 0.070,0.026,0.062)), TURT_D, null, 0.48, RIM_R);
+  part(SPHERE, mul(base,T(0,0.545,-0.015, 0,0,0, 0.070,0.030,0.070)), TURT_B, null, 0.55, RIM_R);
+  const ny=0.300+nod*0.5 - 0.02*g.unison;
+  bone(base,[0,ny-0.06,0.24],[0,ny+0.02,0.34],0.075,0.065,TURT_S,null,0.36,RIM_R);
+  part(SPHERE, mul(base,T(0,ny+0.05,0.400, 0,0,0, 0.085,0.070,0.095)), TURT_S, null, 0.50, RIM_R);
+  part(SPHERE, mul(base,T(0,ny+0.02,0.470, 0,0,0, 0.045,0.032,0.040)), TURT_B, null, 0.45, RIM_R);
+  for(const sd of [-1,1]){
+    part(SPHERE, mul(base,T(sd*0.062,ny+0.075,0.415, 0,0,0, 0.030,0.028,0.024)), EYE_W, [0.040,0.040,0.032], 0.60, [1,1,1]);
+    part(SPHERE, mul(base,T(sd*0.066,ny+0.073,0.430, 0,0,0, 0.015,0.016,0.010)), INK, null, 0.90, [0.3,0.3,0.35]);
+  }
+  // front flippers: shoulder->elbow->tip CHAINED, no floating discs
+  for(const sd of [-1,1]){
+    const fA = flap*(sd>0?1:-1)*0.28;
+    const sh=[sd*0.24,0.20,0.16], el=[sd*0.40,0.15+fA*0.22,0.195], tip=[sd*0.55,0.10+fA*0.38,0.22];
+    bone(base,sh,el,0.062,0.050,TURT_S,null,0.34,RIM_R);
+    sealed(base,el,0.050,TURT_S,null,0.34,RIM_R);
+    bone(base,el,tip,0.050,0.030,TURT_S,null,0.36,RIM_R);
+    sealed(base,tip,0.030,TURT_S,null,0.36,RIM_R);
+    part(SPHERE, mul(base,T((el[0]+tip[0])*0.5,(el[1]+tip[1])*0.5,(el[2]+tip[2])*0.5, 0,0,sd*0.30, 0.100,0.026,0.068)), TURT_S, null, 0.40, RIM_R);
+    // rear paddles: hip->knee->tip chained
+    const hip=[sd*0.20,0.17,-0.19], kn=[sd*0.32,0.11-flap*0.05,-0.28], tt=[sd*0.42,0.07-flap*0.09,-0.34];
+    bone(base,hip,kn,0.052,0.040,TURT_D,null,0.34,RIM_R);
+    sealed(base,kn,0.040,TURT_D,null,0.34,RIM_R);
+    bone(base,kn,tt,0.040,0.024,TURT_D,null,0.36,RIM_R);
+    sealed(base,tt,0.024,TURT_D,null,0.36,RIM_R);
+    part(SPHERE, mul(base,T((kn[0]+tt[0])*0.5,(kn[1]+tt[1])*0.5,(kn[2]+tt[2])*0.5, 0,0,sd*0.3, 0.070,0.022,0.050)), TURT_D, null, 0.40, RIM_R);
+  }
+  part(SPHERE, mul(base,T(0,0.16,-0.33, 0,0,0, 0.045,0.035,0.060)), TURT_D, null, 0.36, RIM_R);
+}
+
+
+/* OCTOPUS — the headliner. Front-right on its own riser, rears on drops,
+   8 tentacles lash on the shared beat. */
+function drawOctopus(bp,E,ke,se){
+  // MANTIS SHRIMP — headliner. Stalk eyes + antennae + folded smashers + tail fan.
+  const g = trio(bp,E);
+  const mv = g.moveS;
+  const stunt = GAME.stuntS + GAME.burst*0.6;
+  const waveD = Math.sin((bp-0.9)*Math.PI*0.5);
+  let rear = (0.35+0.65*E)*(0.45+0.55*Math.abs(Math.sin(bp*Math.PI*0.25)));
+  if(mv==='REAR') rear *= 1.7;
+  if(mv==='SLIDE') rear *= 0.4;
+  if(mv==='POSE') rear = 0.9;
+  rear += stunt*1.2;
+  const mswx = 0.30*Math.sin(bp*Math.PI*0.2+4.0)*(0.35+0.65*E);
+  const mswy = 0.10*Math.sin(bp*Math.PI*0.4+1.0)*(0.35+0.65*E);
+  const mswz = 0.18*Math.cos(bp*Math.PI*0.2+0.8)*(0.35+0.65*E);
+  const slunge = stunt*0.50 + ((mv==='REAR'||mv==='SLIDE')?g.blend*0.38*E:0) + 0.10*ke*E;
+  const sx = clamp(octX+mswx, -1.9, 1.9);
+  const sy = clamp(0.42+mswy-0.035*g.unison+0.030*rear*E+slunge*0.15, 0.20, 1.40);
+  const sz = clamp(-0.02+0.32+mswz+slunge, -0.75, 1.55);
+  const base=mul(T(sx,sy,sz, 0.08*Math.sin(bp*Math.PI*0.4),-0.52+0.14*waveD-0.25*Math.cos(bp*Math.PI*0.2+4.0)*g.blend,0.06*waveD, 1.45,1.45,1.45), T(0,0,0,0,0,0,1,1,1));
+  for(let f=-1;f<=1;f++)
+    part(BOX, mul(base,T(-0.24,0.10+0.02*Math.sin(bp*Math.PI+f),f*0.055, 0.2,0,f*0.5, 0.110,0.018,0.055)), MANT_B, [0.02,0.06,0.05], 0.50, RIM_V);
+  part(SPHERE, mul(base,T(-0.16,0.11,0.0, 0,0,0, 0.075,0.065,0.085)), MANT_D, null, 0.44, RIM_V);
+  let prev=null;
+  for(let i=0;i<5;i++){
+    const x=-0.10+i*0.055, y=0.13+0.02*Math.sin(bp*Math.PI-i*0.8)*E+0.03*rear*E, r=0.085-i*0.008;
+    part(SPHERE, mul(base,T(x,y,0.0, 0,0,0, r,r*0.92,r)), MANT_S, [0.030,0.008,0.004], 0.46, RIM_V);
+    part(TORUS, mul(base,T(x,y,0.0, 0,0,0, r*1.02,r*1.02,r*1.02)), MANT_D, null, 0.40, RIM_V);
+    if(prev) bone(base,prev,[x,y,0.0],r*1.05,r*1.05,MANT_S,[0.030,0.008,0.004],0.42,RIM_V);
+    prev=[x,y,0.0];
+    part(BOX, mul(base,T(x,y-0.075,0.035, 0.5+0.4*Math.sin(bp*TAU+i),0,0, 0.020,0.035,0.008)), MANT_B, null, 0.45, RIM_V);
+    part(BOX, mul(base,T(x,y-0.075,-0.035, 0.5-0.4*Math.sin(bp*TAU+i),0,0, 0.020,0.035,0.008)), MANT_B, null, 0.45, RIM_V);
+  }
+  part(SPHERE, mul(base,T(0.20,0.20,0.0, 0,0,0, 0.115,0.095,0.105)), MANT_S, [0.035,0.010,0.005], 0.52, RIM_V);
+  part(SPHERE, mul(base,T(0.24,0.27,0.0, 0,0,0, 0.070,0.055,0.065)), MANT_D, null, 0.50, RIM_V);
+  for(const sd of [-1,1]){
+    const look = 0.15*Math.sin(bp*Math.PI+sd);
+    bone(base,[0.26+sd*0.02,0.30,sd*0.03],[0.30+look*0.3,0.42,sd*0.055],0.016,0.013,MANT_D,null,0.40,RIM_V);
+    part(SPHERE, mul(base,T(0.305+look*0.3,0.435,sd*0.058, 0,0,0, 0.034,0.034,0.034)), STALK, [0.10,0.03,0.0], 0.65, RIM_V);
+    part(SPHERE, mul(base,T(0.312+look*0.3,0.438,sd*0.062, 0,0,0, 0.013,0.013,0.010)), INK, null, 0.9, [0.3,0.3,0.35]);
+  }
+  for(const sd of [-1,1]){
+    const w1=0.10*Math.sin(bp*Math.PI*0.5+sd*1.2)*(0.3+0.7*E);
+    bone(base,[0.30,0.26,sd*0.02],[0.42,0.30+w1,sd*0.10],0.010,0.007,MANT_B,null,0.40,RIM_V);
+    bone(base,[0.42,0.30+w1,sd*0.10],[0.50,0.28+w1*1.6,sd*0.16],0.007,0.004,MANT_B,null,0.40,RIM_V);
+  }
+  for(const sd of [-1,1]){
+    const punch = Math.max(0,Math.sin(bp*TAU+(sd>0?0:Math.PI)))*0.5*E + stunt*0.9 + 0.15*ke;
+    const sh=[0.16,0.16,sd*0.09], el=[0.24,0.10+punch*0.10,sd*0.13], club=[0.30+punch*0.16,0.08+punch*0.06,sd*0.15];
+    bone(base,sh,el,0.045,0.036,MANT_D,null,0.40,RIM_V);
+    bone(base,el,club,0.036,0.030,MANT_S,null,0.42,RIM_V);
+    part(SPHERE, mul(base,T(club[0],club[1],club[2], 0,0,0, 0.055,0.045,0.050)), MANT_B, [0.06,0.10,0.08], 0.60, RIM_V);
+    part(SPHERE, mul(base,T(club[0]+0.03,club[1],club[2], 0,0,0, 0.022,0.022,0.022)), STALK, [0.10,0.04,0.0], 0.60, RIM_V);
+  }
+  for(const sd of [-1,1]) for(let k=0;k<3;k++){
+    const ph = Math.sin(bp*Math.PI+(sd>0?0:Math.PI)+k*1.1+stunt*3.0);
+    const lift=(0.5+0.5*ph)*0.030*(0.35+0.65*E)+stunt*0.03;
+    const hip=[0.10-k*0.06,0.10,sd*0.075], knee=[0.10-k*0.06,0.05+lift*0.5,sd*0.115], foot=[0.10-k*0.06,0.012+lift,sd*0.135];
+    bone(base,hip,knee,0.028,0.022,MANT_D,null,0.34,RIM_V);
+    bone(base,knee,foot,0.022,0.015,MANT_D,null,0.34,RIM_V);
+  }
+  part(BOX, mul(base,T(0.33,0.20,0.0, 0.1,0,0, 0.030,0.010,0.045)), INK, null, 0.40, RIM_V);
+  for(let i=0;i<4;i++){
+    const a=i/4*TAU+0.4;
+    part(SPHERE, mul(base,T(0.20+Math.cos(a)*0.09,0.21+Math.sin(a)*0.06,0.0, 0,0,0, 0.020,0.020,0.020)), MANT_B, [0.05,0.10,0.08], 0.58, RIM_V);
+  }
+  if(stunt>0.25)
+    part(SPHERE, mul(base,T(0.42,0.10,-0.05, 0,0,0, 0.07*stunt,0.05*stunt,0.07*stunt)), STALK, [0.10,0.04,0.0], 0.30, RIM_V);
+}
+
+
+/* ==================================================================
+   AUDIO — 150 BPM, 64-bar hard-groove arrangement, acid pressure
+   ================================================================== */
+const BPM=150, SPB=60/BPM, STEP=SPB/4, TOTAL=64; // abyssal hard-groove tempo
+const mtof = n => 440*Math.pow(2,(n-69)/12);
+const ROOT   = [33,31,28,26]; // A / G / Eb-ish / D drive roots (own progression)
+const CHORDS = [[57,60,64,69],[55,59,62,67],[53,56,60,65],[52,55,59,64]]; // Am-ish / G / F / E trench stack
+const MOTIF = [0,-2,3,-1,2]; // 'pressure' cell: dive bells, gill lead, hadal stabs
+const ACID = [
+ [[0,45,1],[3,43],[6,45],[7,48,1],[10,46],[12,43],[14,41]],
+ [[0,43,1],[2,46],[4,50,1],[6,48],[7,46],[8,50],[10,53,1],[12,50],[14,46]],
+ [[0,41,1],[3,44],[5,46,1],[6,49],[8,46],[10,44],[12,43],[13,41,1],[14,44]],
+ [[0,38,1],[2,41],[3,45],[6,45,1],[8,45],[10,42],[11,41],[12,40],[14,38]],
+ [[0,45,1],[2,43],[4,47,1],[6,52],[7,50],[9,48],[10,47],[12,50],[13,48],[14,45,1]],
+ [[0,48,1],[3,46],[4,43],[6,45,1],[8,47],[10,48],[11,50],[12,52],[14,48]],
+ [[0,41,1],[2,43],[4,46,1],[6,44],[8,43],[10,41],[12,40],[13,39],[14,41,1]],
+ [[0,43,1],[3,47],[6,48,1],[8,46],[9,44],[10,43],[12,46],[14,47]]];
+const MELO = [ // lure-lit lead: 4 sung phrases, root-relative [step, interval, lenSteps]
+ [[0,12,3],[4,10,2],[6,7,2],[8,8,2],[12,7,4]],   // Am question: octave rings, falls to 5th, holds
+ [[0,10,2],[2,12,2],[6,14,3],[10,12,2],[12,10,4]], // G lift: peaks on the 9th, resolves down
+ [[0,7,3],[4,5,2],[6,3,2],[10,5,4],[14,3,2]],     // F answer: low, sparse, breathes
+ [[0,7,2],[2,5,2],[4,4,2],[6,2,2],[8,0,6],[14,2,1]]] // E resolve: 4=G# leading tone, home on root
+const CUTBASE = [900,1300,750,1100];
+
+function sectOf(bar){
+  const b = ((bar%TOTAL)+TOTAL)%TOTAL;
+  if(b<4) return 0; if(b<8) return 1; if(b<16) return 2; if(b<24) return 3;
+  if(b<28) return 4; if(b<36) return 5; if(b<40) return 6; if(b<48) return 7;
+  if(b<52) return 8; if(b<60) return 9; return 10;
+}
+const SECT_NAME = ['TRENCH DIVE','PRESSURE BUILD','CRUSH 1','KELP REQUIEM','PRESSURE 2','CRUSH 2','BLACKOUT DUB','LURE LIT','PRESSURE 3','HADAL STORM','SURFACE'];
+function barFilter(bar){
+  const b = ((bar%TOTAL)+TOTAL)%TOTAL;
+  switch(sectOf(bar)){
+    case 0: return [500+b*350, 0.6];
+    case 1: { const pr=(b-4)/4; return [700+pr*pr*14500, 0.7]; }
+    case 2: return [15000,0.25];
+    case 3: return b===16 ? [650,0.12] : [750+(b-17)*50,0.5];
+    case 4: { const pr=(b-24)/4; return [700+pr*pr*14500, 0.7]; }
+    case 5: return [15000,0.25];
+    case 6: return [9000,0.35];
+    case 7: return [12000,0.4];
+    case 8: { const pr=(b-48)/4; return [700+pr*pr*14500, 0.6]; }
+    case 9: return [16000,0.2];
+    case 10: return [700+(63-b)*100, 0.4];
+  }
+  return [15000,0.3];
+}
+
+let ac,out,mFilt,noiseBuf,revBuf,delayL,delayR,dSend,revBus,lastAcid=45,shaperCurve,softCurve;
+let drumBus,musicBus,duckGain,bassBus,bassHP;
+const SWING=0.055;
+const ARPS=[
+  [0,7,12,19,12,7,0,7,  12,19,24,19,12,7,0,-1],
+  [0,12,7,19,7,12,0,12, 19,24,19,12,7,12,0,7],
+  [0,7,12,7,19,12,7,12, 24,19,12,19,7,12,7,0],
+  [12,0,7,12,19,12,7,12, 24,12,19,12,7,0,7,12]
+];
+const DRUMS=[
+  [[0,10],[4,12],[7,11]],
+  [[0,6,10],[4,12],[3,15]],
+  [[0,10],[4,12],[2,7,11,14]],
+  [[0,3,10],[4,12],[9,13]]
+];
+
+function sendRev(node,v){ if(!revBus) return; try{ const g=ac.createGain(); g.gain.value=v; node.connect(g); g.connect(revBus); }catch(_){} }
+function route(node,v,bus){
+  const b=bus||musicBus;
+  if(ac.createStereoPanner){
+    const p=ac.createStereoPanner(); p.pan.value=v; node.connect(p); p.connect(b); return p;
+  }
+  node.connect(b); return null;
+}
+function pump(t,depth,rel){
+  const g=duckGain.gain;
+  g.cancelScheduledValues(t);
+  g.setValueAtTime(1.0,t);
+  g.linearRampToValueAtTime(Math.max(0.05,1.0-depth),t+0.012);
+  g.linearRampToValueAtTime(1.0,t+rel);
+  if(bassHP){
+    const fr=bassHP.frequency;
+    fr.cancelScheduledValues(t);
+    fr.setValueAtTime(34,t);
+    fr.linearRampToValueAtTime(260,t+0.012);
+    fr.linearRampToValueAtTime(34,t+rel*1.1);
+  }
+}
+function buildNoise(){
+  noiseBuf=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);
+  const d=noiseBuf.getChannelData(0);
+  for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
+  revBuf=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);
+  const r=revBuf.getChannelData(0);
+  for(let i=0;i<r.length;i++) r[i]=d[r.length-1-i];
+}
+
+function kick(t,v){
+  v=(v===undefined)?1:v;
+  const o=ac.createOscillator(),g=ac.createGain();
+  o.frequency.setValueAtTime(200,t);
+  o.frequency.exponentialRampToValueAtTime(40,t+0.09);
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(1.1*v,t+0.003);
+  g.gain.exponentialRampToValueAtTime(0.001,t+0.28);
+  o.connect(g).connect(drumBus); o.start(t); o.stop(t+0.32);
+  const s=ac.createBufferSource(); s.buffer=noiseBuf;
+  const f=ac.createBiquadFilter(); f.type='highpass'; f.frequency.value=4000;
+  const g2=ac.createGain();
+  g2.gain.setValueAtTime(0.35*v,t); g2.gain.exponentialRampToValueAtTime(0.001,t+0.022);
+  s.connect(f).connect(g2).connect(drumBus); s.start(t); s.stop(t+0.04);
+  pump(t,0.58,0.19);
+}
+function snare(t,v){
+  const s=ac.createBufferSource(); s.buffer=noiseBuf;
+  const f=ac.createBiquadFilter(); f.type='bandpass'; f.frequency.value=1850; f.Q.value=0.8;
+  const g=ac.createGain();
+  g.gain.setValueAtTime(0.50*v,t); g.gain.exponentialRampToValueAtTime(0.001,t+0.15);
+  s.connect(f).connect(g).connect(drumBus); s.start(t); s.stop(t+0.18);
+  const o=ac.createOscillator(),g2=ac.createGain();
+  o.type='triangle';
+  o.frequency.setValueAtTime(210,t); o.frequency.exponentialRampToValueAtTime(160,t+0.08);
+  g2.gain.setValueAtTime(0.32*v,t); g2.gain.exponentialRampToValueAtTime(0.001,t+0.09);
+  o.connect(g2).connect(drumBus); o.start(t); o.stop(t+0.11);
+  const sn=ac.createBufferSource(); sn.buffer=noiseBuf;
+  const hf=ac.createBiquadFilter(); hf.type='highpass'; hf.frequency.value=5500;
+  const hg=ac.createGain();
+  hg.gain.setValueAtTime(0.25*v,t); hg.gain.exponentialRampToValueAtTime(0.001,t+0.020);
+  sn.connect(hf).connect(hg).connect(drumBus); sn.start(t); sn.stop(t+0.03);
+}
+function clap(t,v){
+  for(let k=0;k<3;k++){
+    const s=ac.createBufferSource(); s.buffer=noiseBuf;
+    const f=ac.createBiquadFilter(); f.type='bandpass'; f.frequency.value=1450; f.Q.value=1.2;
+    const g=ac.createGain(), tt=t+k*0.012;
+    g.gain.setValueAtTime(0.30*v,tt); g.gain.exponentialRampToValueAtTime(0.001,tt+0.12);
+    s.connect(f).connect(g); g.connect(drumBus); if(k===2) g.connect(dSend);
+    s.start(tt); s.stop(tt+0.15);
+  }
+}
+function hat(t,open,vel,pv){
+  vel=(vel===undefined)?1:vel;
+  const s=ac.createBufferSource(); s.buffer=noiseBuf;
+  const f=ac.createBiquadFilter(); f.type='highpass'; f.frequency.value=7800;
+  const bp=ac.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=10200; bp.Q.value=1.4;
+  const g2=ac.createGain(); g2.gain.value=0.55; // metallic ping under the sizzle
+  const g=ac.createGain(), d=open?0.17:0.032;
+  g.gain.setValueAtTime((open?0.20:0.13)*vel,t);
+  g.gain.exponentialRampToValueAtTime(0.001,t+d);
+  s.connect(f); f.connect(g); s.connect(bp); bp.connect(g2); g2.connect(g);
+  route(g, pv===undefined?0.25:pv, drumBus);
+  s.start(t); s.stop(t+d+0.02);
+  if(open){
+    const s2=ac.createBufferSource(); s2.buffer=noiseBuf;
+    const f2=ac.createBiquadFilter(); f2.type='highpass'; f2.frequency.value=12500;
+    const g3=ac.createGain();
+    g3.gain.setValueAtTime(0.06*vel,t); g3.gain.exponentialRampToValueAtTime(0.001,t+d);
+    s2.connect(f2).connect(g3);
+    route(g3, pv===undefined?-0.25:pv, drumBus);
+    s2.start(t); s2.stop(t+d+0.02);
+  }
+}
+function shaker(t,v,pv){
+  const s=ac.createBufferSource(); s.buffer=noiseBuf;
+  const f=ac.createBiquadFilter(); f.type='highpass'; f.frequency.value=9000;
+  const bp=ac.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=13000; bp.Q.value=2.0;
+  const g2=ac.createGain(); g2.gain.value=0.5;
+  const g=ac.createGain();
+  g.gain.setValueAtTime(0.055*v,t); g.gain.exponentialRampToValueAtTime(0.001,t+0.045);
+  s.connect(f); f.connect(g); s.connect(bp); bp.connect(g2); g2.connect(g);
+  route(g, pv===undefined?-0.35:pv, drumBus);
+  s.start(t); s.stop(t+0.06);
+}
+function perc(t,n){
+  const o=ac.createOscillator(),g=ac.createGain();
+  o.type='triangle'; o.frequency.value=mtof(n);
+  g.gain.setValueAtTime(0.09,t); g.gain.exponentialRampToValueAtTime(0.001,t+0.18);
+  o.connect(g); route(g,0.45,drumBus); o.start(t); o.stop(t+0.20);
+}
+function sub(t,n,dur,vol){
+  const o=ac.createOscillator(),g=ac.createGain(); o.type='sine';
+  const f=mtof(n);
+  o.frequency.setValueAtTime(f*1.5,t);
+  o.frequency.exponentialRampToValueAtTime(f,t+0.06);
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(0.62*vol,t+0.012);
+  g.gain.setValueAtTime(0.62*vol,t+dur*0.55);
+  g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+  o.connect(g).connect(bassBus); o.start(t); o.stop(t+dur+0.05);
+}
+function acid(t,n,acc,bar,vol,oct){
+  const v=vol*(0.82+0.36*Math.random());
+  const f=mtof(n);
+  const o=ac.createOscillator();  o.type='sawtooth';
+  const o2=ac.createOscillator(); o2.type='sawtooth';
+  const o3=ac.createOscillator(); o3.type='sawtooth'; o3.frequency.value=mtof(n+12);
+  const g3=ac.createGain(); g3.gain.value = oct?0.30:(acc?0.12:0.0);
+  const lp=ac.createBiquadFilter(); lp.type='lowpass'; lp.Q.value= acc?21:13;
+  const g=ac.createGain();
+  if(lastAcid!==n){
+    o.frequency.setValueAtTime(mtof(lastAcid),t);
+    o.frequency.exponentialRampToValueAtTime(f,t+0.045);
+    o2.frequency.setValueAtTime(mtof(lastAcid)*1.006,t);
+    o2.frequency.exponentialRampToValueAtTime(f*1.006,t+0.045);
+  }else{
+    o.frequency.setValueAtTime(f,t);
+    o2.frequency.setValueAtTime(f*1.006,t);
+  }
+  lastAcid=n;
+  const peak=(acc?3600:CUTBASE[bar])*(0.45+0.55*v)*(oct?1.4:1.0);
+  lp.frequency.setValueAtTime(240,t);
+  lp.frequency.linearRampToValueAtTime(peak,t+0.010);
+  lp.frequency.exponentialRampToValueAtTime(190,t+(acc?0.16:0.24));
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime((acc?0.46:0.28)*v,t+0.006);
+  g.gain.exponentialRampToValueAtTime(0.001,t+(acc?0.20:0.26));
+  o.connect(lp); o2.connect(lp); o3.connect(g3); g3.connect(lp); lp.connect(g);
+  route(g, 0.12*Math.sin(n*0.7), musicBus);
+  const sg=ac.createGain(); sg.gain.value= acc?0.50:0.16; g.connect(sg); sg.connect(dSend);
+  if(acc){
+    const os=ac.createOscillator(); os.type='square'; os.frequency.value=mtof(n+12);
+    const hs=ac.createBiquadFilter(); hs.type='highpass'; hs.frequency.value=2100;
+    const gs=ac.createGain();
+    gs.gain.setValueAtTime(0.065,t); gs.gain.exponentialRampToValueAtTime(0.001,t+0.10);
+    os.connect(hs).connect(gs).connect(musicBus); os.start(t); os.stop(t+0.12);
+  }
+  o.start(t); o2.start(t); o3.start(t);
+  o.stop(t+0.32); o2.stop(t+0.32); o3.stop(t+0.32);
+}
+function riser(t,dur){
+  const s=ac.createBufferSource(); s.buffer=noiseBuf; s.loop=true;
+  const f=ac.createBiquadFilter(); f.type='bandpass'; f.Q.value=1.6;
+  f.frequency.setValueAtTime(260,t); f.frequency.exponentialRampToValueAtTime(8500,t+dur);
+  const g=ac.createGain();
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(0.22,t+dur*0.9);
+  g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+  s.connect(f).connect(g); route(g,0.0,musicBus); s.start(t); s.stop(t+dur+0.05);
+}
+function revCrash(t,dur){
+  const s=ac.createBufferSource(); s.buffer=revBuf||noiseBuf;
+  const f=ac.createBiquadFilter(); f.type='highpass'; f.frequency.value=3600;
+  const g=ac.createGain();
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(0.24,t+dur*0.92);
+  g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+  s.connect(f).connect(g).connect(drumBus); s.start(t); s.stop(t+dur+0.05);
+}
+function downlift(t,dur){
+  const o=ac.createOscillator(),g=ac.createGain(); o.type='sawtooth';
+  o.frequency.setValueAtTime(320,t); o.frequency.exponentialRampToValueAtTime(38,t+dur);
+  const f=ac.createBiquadFilter(); f.type='lowpass'; f.frequency.value=900; f.Q.value=6;
+  g.gain.setValueAtTime(0.16,t); g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+  o.connect(f).connect(g).connect(musicBus); o.start(t); o.stop(t+dur+0.05);
+}
+function crash(t){
+  const s=ac.createBufferSource(); s.buffer=noiseBuf;
+  const f=ac.createBiquadFilter(); f.type='highpass'; f.frequency.value=4400;
+  const g=ac.createGain();
+  g.gain.setValueAtTime(0.26,t); g.gain.exponentialRampToValueAtTime(0.001,t+1.3);
+  s.connect(f).connect(g).connect(drumBus); s.start(t); s.stop(t+1.4);
+}
+function impact(t){
+  const o=ac.createOscillator(),g=ac.createGain();
+  o.frequency.setValueAtTime(115,t); o.frequency.exponentialRampToValueAtTime(28,t+0.5);
+  g.gain.setValueAtTime(0.7,t); g.gain.exponentialRampToValueAtTime(0.001,t+0.6);
+  o.connect(g).connect(musicBus); o.start(t); o.stop(t+0.65);
+}
+function superPad(t,notes,dur){
+  // wide festival pad: triple saws + octave shimmer, slow bloom
+  for(const n of notes){
+    const f=mtof(n);
+    const lp=ac.createBiquadFilter(); lp.type='lowpass'; lp.Q.value=1.1;
+    lp.frequency.setValueAtTime(500,t);
+    lp.frequency.linearRampToValueAtTime(1500,t+dur*0.5);
+    lp.frequency.linearRampToValueAtTime(600,t+dur);
+    const g=ac.createGain();
+    g.gain.setValueAtTime(0.0001,t);
+    g.gain.linearRampToValueAtTime(0.055,t+dur*0.3);
+    g.gain.setValueAtTime(0.055,t+dur*0.75);
+    g.gain.linearRampToValueAtTime(0.0001,t+dur);
+    for(const dt of [-9,0,8]){
+      const o=ac.createOscillator(); o.type='sawtooth';
+      o.frequency.value=f*Math.pow(2,dt/1200);
+      o.connect(lp); o.start(t); o.stop(t+dur+0.1);
+    }
+    const sh=ac.createOscillator(); sh.type='triangle'; sh.frequency.value=f*2;
+    const shg=ac.createGain(); shg.gain.value=0.25;
+    sh.connect(shg); shg.connect(lp); sh.start(t); sh.stop(t+dur+0.1);
+    lp.connect(g); route(g,-0.30,musicBus);
+    const sg=ac.createGain(); sg.gain.value=0.4; g.connect(sg); sg.connect(dSend);
+    sendRev(g,0.55);
+  }
+}
+function anthem(t,n,vol){
+  // Astrix-style supersaw lead: 5 detuned saws + octave square, big sends
+  const f=mtof(n);
+  const lp=ac.createBiquadFilter(); lp.type='lowpass'; lp.Q.value=2;
+  lp.frequency.setValueAtTime(2200,t);
+  lp.frequency.exponentialRampToValueAtTime(5200,t+0.03);
+  lp.frequency.exponentialRampToValueAtTime(2600,t+0.22);
+  const g=ac.createGain();
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(0.30*vol,t+0.008);
+  g.gain.exponentialRampToValueAtTime(0.001,t+0.26);
+  for(const dt of [-14,-7,0,7,14]){
+    const o=ac.createOscillator(); o.type='sawtooth';
+    o.frequency.value=f*Math.pow(2,dt/1200);
+    o.connect(lp); o.start(t); o.stop(t+0.30);
+  }
+  const oct=ac.createOscillator(); oct.type='square'; oct.frequency.value=f*2;
+  const og=ac.createGain(); og.gain.value=0.18;
+  oct.connect(og); og.connect(lp); oct.start(t); oct.stop(t+0.30);
+  lp.connect(g); route(g,-0.15,musicBus);
+  const sg=ac.createGain(); sg.gain.value=0.55; g.connect(sg); sg.connect(dSend);
+  sendRev(g,0.50);
+}
+function growl(t,n,dur,vol){
+  // GMS-style midbass snarl: saws through a wobbling bandpass + grit, no FM
+  const f=mtof(n);
+  const o=ac.createOscillator(); o.type='sawtooth'; o.frequency.value=f;
+  const o2=ac.createOscillator(); o2.type='square'; o2.frequency.value=f*0.5;
+  const bp=ac.createBiquadFilter(); bp.type='bandpass'; bp.Q.value=3.5;
+  bp.frequency.setValueAtTime(1400,t);
+  const lfo=ac.createOscillator(); lfo.type='sine'; lfo.frequency.value=9;
+  const lg=ac.createGain(); lg.gain.value=900;
+  lfo.connect(lg); lg.connect(bp.frequency);
+  const ws=ac.createWaveShaper(); ws.curve=shaperCurve;
+  const g=ac.createGain();
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(0.34*vol,t+0.01);
+  g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+  o.connect(bp); o2.connect(bp); bp.connect(ws); ws.connect(g); route(g,0.0,bassBus);
+  o.start(t); o2.start(t); lfo.start(t);
+  o.stop(t+dur+0.05); o2.stop(t+dur+0.05); lfo.stop(t+dur+0.05);
+}
+function uplift(t,dur,root){
+  // 4-bar festival uplift: noise sweep + saws gliding up two octaves
+  const s=ac.createBufferSource(); s.buffer=noiseBuf; s.loop=true;
+  const f=ac.createBiquadFilter(); f.type='bandpass'; f.Q.value=1.2;
+  f.frequency.setValueAtTime(400,t); f.frequency.exponentialRampToValueAtTime(9500,t+dur);
+  const g=ac.createGain();
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(0.26,t+dur*0.92);
+  g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+  s.connect(f).connect(g); route(g,0.0,musicBus);
+  s.start(t); s.stop(t+dur+0.05);
+  for(const iv of [0,7,12]){
+    const o=ac.createOscillator(); o.type='sawtooth';
+    o.frequency.setValueAtTime(mtof(root+iv),t);
+    o.frequency.exponentialRampToValueAtTime(mtof(root+iv+24),t+dur);
+    const og=ac.createGain(); og.gain.value=0.05;
+    o.connect(og); og.connect(g); o.start(t); o.stop(t+dur+0.05);
+  }
+  sendRev(g,0.30);
+}
+function bubble(t,n){
+  // cheeky underwater sparkle for the breakdowns
+  const f=mtof(n);
+  const o=ac.createOscillator(); o.type='sine';
+  o.frequency.setValueAtTime(f*0.7,t);
+  o.frequency.exponentialRampToValueAtTime(f*1.6,t+0.09);
+  const g=ac.createGain();
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(0.16,t+0.01);
+  g.gain.exponentialRampToValueAtTime(0.001,t+0.14);
+  o.connect(g); route(g,0.5*Math.sin(n*1.3),musicBus);
+  const sg=ac.createGain(); sg.gain.value=0.7; g.connect(sg); sg.connect(dSend);
+  sendRev(g,0.6);
+  o.start(t); o.stop(t+0.2);
+}
+function yoi(t,n,dur,vol){
+  // goofy talking-bass wah for the dub. no FM, just a sweeping bandpass.
+  const f=mtof(n);
+  const o=ac.createOscillator(); o.type='sawtooth'; o.frequency.value=f;
+  const bp=ac.createBiquadFilter(); bp.type='bandpass'; bp.Q.value=4;
+  bp.frequency.setValueAtTime(300,t);
+  bp.frequency.linearRampToValueAtTime(2400,t+dur*0.5);
+  bp.frequency.linearRampToValueAtTime(400,t+dur);
+  const g=ac.createGain();
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(0.30*vol,t+0.02);
+  g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+  o.connect(bp); bp.connect(g); route(g,-0.2,bassBus);
+  const sg=ac.createGain(); sg.gain.value=0.3; g.connect(sg); sg.connect(dSend);
+  o.start(t); o.stop(t+dur+0.05);
+}
+function zap(t,n,vol){
+  // cartoon laser for the storm
+  const f=mtof(n);
+  const o=ac.createOscillator(); o.type='square';
+  o.frequency.setValueAtTime(f*2,t);
+  o.frequency.exponentialRampToValueAtTime(f*0.25,t+0.22);
+  const hp=ac.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=900;
+  const g=ac.createGain();
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(0.20*vol,t+0.008);
+  g.gain.exponentialRampToValueAtTime(0.001,t+0.25);
+  o.connect(hp); hp.connect(g); route(g,0.45*Math.sin(t*7.0),musicBus);
+  const sg=ac.createGain(); sg.gain.value=0.5; g.connect(sg); sg.connect(dSend);
+  sendRev(g,0.45);
+  o.start(t); o.stop(t+0.3);
+}
+function pad(t,notes,dur){
+  for(const n of notes){
+    const o=ac.createOscillator(); o.type='sawtooth'; o.frequency.value=mtof(n);
+    const o2=ac.createOscillator(); o2.type='sawtooth'; o2.frequency.value=mtof(n)*1.004;
+    const f=ac.createBiquadFilter(); f.type='lowpass'; f.frequency.value=880; f.Q.value=0.7;
+    const g=ac.createGain();
+    g.gain.setValueAtTime(0.0001,t);
+    g.gain.linearRampToValueAtTime(0.042,t+dur*0.35);
+    g.gain.setValueAtTime(0.042,t+dur*0.7);
+    g.gain.linearRampToValueAtTime(0.0001,t+dur);
+    o.connect(f); o2.connect(f); f.connect(g);
+    route(g,-0.62,musicBus);
+    const sg=ac.createGain(); sg.gain.value=0.5; g.connect(sg); sg.connect(dSend);
+    sendRev(g,0.50);
+    o.start(t); o2.start(t); o.stop(t+dur+0.1); o2.stop(t+dur+0.1);
+  }
+}
+function reese(t,root,dur,vol){
+  const o1=ac.createOscillator(); o1.type='sawtooth'; o1.frequency.value=mtof(root);
+  const o2=ac.createOscillator(); o2.type='sawtooth'; o2.frequency.value=mtof(root)*1.007;
+  const o3=ac.createOscillator(); o3.type='sine';     o3.frequency.value=mtof(root)/2;
+  const f=ac.createBiquadFilter(); f.type='lowpass'; f.frequency.value=430; f.Q.value=5;
+  const lfo=ac.createOscillator(); lfo.type='sine'; lfo.frequency.value=0.5;
+  const lg=ac.createGain(); lg.gain.value=250; lfo.connect(lg); lg.connect(f.frequency);
+  const o4=ac.createOscillator(); o4.type='sawtooth'; o4.frequency.value=mtof(root)*0.994;
+  const g=ac.createGain();
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.linearRampToValueAtTime(vol,t+0.05);
+  g.gain.setValueAtTime(vol,t+dur-0.1);
+  g.gain.linearRampToValueAtTime(0.0001,t+dur);
+  o1.connect(f); o2.connect(f); o3.connect(f); o4.connect(f); f.connect(g);
+  g.connect(bassBus);
+  o1.start(t); o2.start(t); o3.start(t); o4.start(t); lfo.start(t);
+  o1.stop(t+dur+0.05); o2.stop(t+dur+0.05); o3.stop(t+dur+0.05); o4.stop(t+dur+0.05); lfo.stop(t+dur+0.05);
+}
+function lead(t,n,vol,lenSteps){
+  const beats=(lenSteps||1)*STEP, dur=Math.max(0.22,beats*0.92);
+  const f0=mtof(n);
+  // gentle vocal-style vibrato: stays in tune on attack, blooms on holds
+  const vib=ac.createOscillator(); vib.type='sine'; vib.frequency.value=5.5;
+  const vibG=ac.createGain(); vibG.gain.setValueAtTime(0.0,t);
+  vibG.gain.linearRampToValueAtTime(f0*0.006,t+Math.min(0.18,dur*0.4));
+  const o=ac.createOscillator(); o.type='triangle'; o.frequency.value=f0;
+  const o2=ac.createOscillator(); o2.type='sawtooth'; o2.frequency.value=f0*1.003;
+  vib.connect(vibG); vibG.connect(o.frequency); vibG.connect(o2.frequency);
+  const g2=ac.createGain(); g2.gain.value=0.32;
+  const f=ac.createBiquadFilter(); f.type='lowpass'; f.Q.value=1;
+  f.frequency.setValueAtTime(2100,t);
+  f.frequency.linearRampToValueAtTime(2900,t+0.03);
+  f.frequency.exponentialRampToValueAtTime(1700,t+dur);
+  const g=ac.createGain();
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(vol,t+0.012);
+  g.gain.setValueAtTime(vol,t+Math.max(0.012,dur*0.6));
+  g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+  o.connect(f); o2.connect(g2); g2.connect(f); f.connect(g);
+  route(g,0.35,musicBus);
+  const sg=ac.createGain(); sg.gain.value=0.55; g.connect(sg); sg.connect(dSend);
+  sendRev(g,0.45);
+  o.start(t); o2.start(t); vib.start(t);
+  o.stop(t+dur+0.05); o2.stop(t+dur+0.05); vib.stop(t+dur+0.05);
+}
+function bell(t,n){
+  const o=ac.createOscillator(); o.type='sine'; o.frequency.value=mtof(n);
+  const o2=ac.createOscillator(); o2.type='sine'; o2.frequency.value=mtof(n)*2.76;
+  const g2=ac.createGain(); g2.gain.value=0.4;
+  const g=ac.createGain();
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(0.15,t+0.005);
+  g.gain.exponentialRampToValueAtTime(0.001,t+0.52);
+  o.connect(g); o2.connect(g2); g2.connect(g);
+  route(g,-0.45,musicBus);
+  const sg=ac.createGain(); sg.gain.value=0.6; g.connect(sg); sg.connect(dSend);
+  sendRev(g,0.50);
+  o.start(t); o2.start(t); o.stop(t+0.55); o2.stop(t+0.55);
+}
+function siren(t,dur){
+  const o=ac.createOscillator(); o.type='sine'; o.frequency.value=700;
+  const lfo=ac.createOscillator(); lfo.type='sine'; lfo.frequency.value=1.1;
+  const lg=ac.createGain(); lg.gain.value=450; lfo.connect(lg); lg.connect(o.frequency);
+  const g=ac.createGain();
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.linearRampToValueAtTime(0.05,t+0.3);
+  g.gain.setValueAtTime(0.05,t+dur-0.4);
+  g.gain.linearRampToValueAtTime(0.0001,t+dur);
+  o.connect(g); route(g,-0.3,musicBus); g.connect(dSend);
+  o.start(t); lfo.start(t); o.stop(t+dur+0.1); lfo.stop(t+dur+0.1);
+}
+function stab(t,root){
+  for(const iv of [12,15,19]){
+    const o=ac.createOscillator(); o.type='sawtooth'; o.frequency.value=mtof(root+iv);
+    const f=ac.createBiquadFilter(); f.type='bandpass'; f.frequency.value=900; f.Q.value=2;
+    const g=ac.createGain();
+    g.gain.setValueAtTime(0.0001,t);
+    g.gain.exponentialRampToValueAtTime(0.10,t+0.005);
+    g.gain.exponentialRampToValueAtTime(0.001,t+0.09);
+    o.connect(f).connect(g); route(g,0.3,musicBus);
+    o.start(t); o.stop(t+0.12);
+  }
+}
+
+function hook(t,n,vol){
+  const f=mtof(n);
+  const lp=ac.createBiquadFilter(); lp.type='lowpass'; lp.Q.value=6;
+  lp.frequency.setValueAtTime(900,t);
+  lp.frequency.linearRampToValueAtTime(5200,t+0.02);
+  lp.frequency.exponentialRampToValueAtTime(1200,t+0.30);
+  const g=ac.createGain();
+  for(let k=0;k<7;k++){
+    const o=ac.createOscillator(); o.type='sawtooth';
+    o.frequency.value=f*Math.pow(2,(k-3)*9/1200);
+    o.connect(lp); o.start(t); o.stop(t+0.34);
+  }
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(0.30*vol,t+0.008);
+  g.gain.exponentialRampToValueAtTime(0.001,t+0.32);
+  lp.connect(g); route(g,0.0,musicBus);
+  const sg=ac.createGain(); sg.gain.value=0.45; g.connect(sg); sg.connect(dSend);
+  sendRev(g,0.40);
+}
+function rollBass(t,n,vol){
+  /* HARD psy bass: detuned saws + sub sine, resonant snap, hard gate.
+     No waveshaper, no FM — hardness from resonance + gain staging. */
+  const f=mtof(n);
+  const o=ac.createOscillator(); o.type='sawtooth'; o.frequency.value=f;
+  const o2=ac.createOscillator(); o2.type='sawtooth'; o2.frequency.value=f*1.004;
+  const sb=ac.createOscillator(); sb.type='sine'; sb.frequency.value=f/2;
+  const sg=ac.createGain(); sg.gain.value=0.42;
+  const lp=ac.createBiquadFilter(); lp.type='lowpass'; lp.Q.value=11;
+  const peak=900+2300*vol;
+  lp.frequency.setValueAtTime(180,t);
+  lp.frequency.linearRampToValueAtTime(peak,t+0.004);
+  lp.frequency.exponentialRampToValueAtTime(240,t+0.110);
+  const g=ac.createGain();
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(0.44*vol,t+0.004);
+  g.gain.setValueAtTime(0.44*vol,t+0.070);
+  g.gain.exponentialRampToValueAtTime(0.001,t+0.098);
+  o.connect(lp); o2.connect(lp); sb.connect(sg); sg.connect(lp); lp.connect(g); g.connect(bassBus);
+  o.start(t); o2.start(t); sb.start(t); o.stop(t+0.115); o2.stop(t+0.115); sb.stop(t+0.115);
+}
+function slide(t,n1,n2,dur,vol){
+  const o=ac.createOscillator(); o.type='sawtooth';
+  o.frequency.setValueAtTime(mtof(n1),t);
+  o.frequency.exponentialRampToValueAtTime(mtof(n2),t+dur);
+  const lp=ac.createBiquadFilter(); lp.type='lowpass'; lp.Q.value=14;
+  lp.frequency.setValueAtTime(1200,t);
+  lp.frequency.linearRampToValueAtTime(6200,t+dur*0.9);
+  const g=ac.createGain();
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(0.22*vol,t+0.02);
+  g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+  o.connect(lp); lp.connect(g); route(g,0.20,musicBus);
+  const sg=ac.createGain(); sg.gain.value=0.55; g.connect(sg); sg.connect(dSend);
+  sendRev(g,0.40);
+  o.start(t); o.stop(t+dur+0.05);
+}
+function arp(t,n,vol,accent){
+  if(accent){ hook(t,n,vol); return; }
+  const f=mtof(n);
+  const hum=0.85+0.30*Math.random(); // humanized touch
+  const v=vol*hum;
+  const lp=ac.createBiquadFilter(); lp.type='lowpass'; lp.Q.value=3;
+  const peak=1800+2600*v;
+  lp.frequency.setValueAtTime(900,t);
+  lp.frequency.linearRampToValueAtTime(peak,t+0.008);
+  lp.frequency.exponentialRampToValueAtTime(1400,t+0.16);
+  const g=ac.createGain();
+  const o1=ac.createOscillator(); o1.type='sawtooth'; o1.frequency.value=f;
+  const o2=ac.createOscillator(); o2.type='sawtooth'; o2.frequency.value=f*1.004;
+  o2.frequency.linearRampToValueAtTime(f*1.007,t+0.18); // slow drift = movement
+  const o3=ac.createOscillator(); o3.type='square'; o3.frequency.value=f*0.5;
+  const g3=ac.createGain(); g3.gain.value=0.22; // weight underneath, not fizz
+  o1.connect(lp); o2.connect(lp); o3.connect(g3); g3.connect(lp);
+  o1.start(t); o2.start(t); o3.start(t); o1.stop(t+0.22); o2.stop(t+0.22); o3.stop(t+0.22);
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(0.22*v,t+0.005);
+  g.gain.exponentialRampToValueAtTime(0.001,t+0.19);
+  lp.connect(g); route(g,0.25*Math.sin(n+t*0.13),musicBus);
+  const sg=ac.createGain(); sg.gain.value=0.30; g.connect(sg); sg.connect(dSend);
+  sendRev(g,0.35);
+}
+function hoover(t,root){
+  const f=mtof(root+24);
+  const lp=ac.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=2400; lp.Q.value=4;
+  const g=ac.createGain();
+  for(let k=0;k<8;k++){
+    const o=ac.createOscillator(); o.type='sawtooth';
+    o.frequency.setValueAtTime(f*2.6,t);
+    o.frequency.exponentialRampToValueAtTime(f*Math.pow(2,(k-4)*14/1200),t+0.35);
+    o.connect(lp); o.start(t); o.stop(t+0.60);
+  }
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(0.26,t+0.05);
+  g.gain.exponentialRampToValueAtTime(0.001,t+0.55);
+  lp.connect(g); route(g,-0.20,musicBus);
+}
+function donk(t,n){
+  const o=ac.createOscillator(),g=ac.createGain(); o.type='triangle';
+  o.frequency.setValueAtTime(mtof(n)*2.2,t);
+  o.frequency.exponentialRampToValueAtTime(mtof(n),t+0.05);
+  g.gain.setValueAtTime(0.34,t); g.gain.exponentialRampToValueAtTime(0.001,t+0.10);
+  o.connect(g).connect(bassBus); o.start(t); o.stop(t+0.12);
+}
+function gsnare(t,v){
+  snare(t,v);
+  const s=ac.createBufferSource(); s.buffer=noiseBuf;
+  const f=ac.createBiquadFilter(); f.type='bandpass'; f.frequency.value=2400; f.Q.value=0.7;
+  const g=ac.createGain();
+  g.gain.setValueAtTime(0.26*v,t);
+  g.gain.setValueAtTime(0.26*v,t+0.10);
+  g.gain.exponentialRampToValueAtTime(0.0005,t+0.115);
+  s.connect(f).connect(g); g.connect(drumBus); g.connect(dSend);
+  s.start(t); s.stop(t+0.13);
+}
+function vox(t,n){
+  const o=ac.createOscillator(); o.type='sawtooth';
+  o.frequency.setValueAtTime(mtof(n)*1.06,t);
+  o.frequency.exponentialRampToValueAtTime(mtof(n),t+0.06);
+  const g=ac.createGain();
+  for(const fr of [[720,6],[1180,7],[2640,8]]){
+    const bp=ac.createBiquadFilter(); bp.type='bandpass';
+    bp.frequency.value=fr[0]; bp.Q.value=fr[1];
+    const gg=ac.createGain(); gg.gain.value=0.5;
+    o.connect(bp); bp.connect(gg); gg.connect(g);
+  }
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(0.22,t+0.012);
+  g.gain.exponentialRampToValueAtTime(0.001,t+0.20);
+  route(g,0.15,musicBus);
+  const sg=ac.createGain(); sg.gain.value=0.5; g.connect(sg); sg.connect(dSend);
+  o.start(t); o.stop(t+0.22);
+}
+
+function scheduleStep(s,t){
+  /* ABYSSAL PRESSURE — original hard-groove arrangement. Four-floor kick,
+     syncopated sub stabs + rolling acid, kelp bells in the requiem.
+     Drums are noise/pitch-sweep only — no cheap FM anywhere near the kit. */
+  const bar=Math.floor(s/16), i=s%16, sec=sectOf(bar), root=ROOT[bar%4], b=bar%TOTAL;
+  const full = sec===2||sec===5||sec===9;   // CRUSH 1 / CRUSH 2 / HADAL STORM
+  const build = sec===1||sec===4||sec===8;
+  const requiem = sec===3, dub = sec===6, leadSec = sec===7;
+  // hard-groove bass: sub stab answers the kick, rolls fill the gaps ( rare lift )
+  const BOCT = {3:12,11:12};
+  if(i===0){
+    const bf=barFilter(bar);
+    mFilt.frequency.cancelScheduledValues(t);
+    mFilt.frequency.setTargetAtTime(bf[0],t,bf[1]);
+    mFilt.Q.setTargetAtTime(build?2.2:0.8,t,0.3);
+    if(build) riser(t,16*STEP);
+    if(b===0) crash(t);
+    if(b===4||b===8||b===16||b===24||b===28||b===36||b===40||b===48||b===52||b===60){ crash(t); impact(t); revCrash(t,SPB*2); }
+    if(i===0 && (b===12||b===32||b===56)) crash(t);
+    if(full||dub) reese(t,root,16*STEP*0.96,0.20);
+    if(requiem && b%2===0){ pad(t,CHORDS[Math.floor((b-16)/2)%4],32*STEP); sub(t,root,STEP*16,0.5); }
+    if(sec===0) sub(t,root,STEP*8,0.45);
+    if(sec===10) downlift(t,16*STEP);
+    if(sec===9) siren(t,16*STEP*2*0.95);
+  }
+  if(full){
+    if(i%4===0) kick(t,1.0);
+    if(i===2||i===7||i===10) sub(t,root+(BOCT[i]||0),STEP*2,0.55);
+    if(i%2===1) rollBass(t, root+(BOCT[i]||0), (i%4===3)?0.95:0.70);
+    if(i%4===2) hat(t,true,0.9,(i%8===2?0.4:-0.4));
+    if(i%2===0 && i%4!==0) hat(t,false,0.5,(i%2?0.3:-0.3));
+    if(i%2===1) shaker(t,0.55,(i%4<2?0.5:-0.5));
+    if(i===4||i===12){ snare(t,0.5); clap(t,0.5); }
+    if(i===15&&bar%2===1) snare(t,0.22);
+    if(sec===9 && i===6) stab(t,root);
+    if(sec===9 && b%4===2 && i%2===0 && i<10){ const frag=[12,10,7,5,4,2]; const fi=(i/2)%frag.length;
+      lead(t,root+24+frag[fi],0.12,2); lead(t,root+24+frag[fi]-3,0.05,2); }
+    if(sec===9 && (i===6||i===14)) zap(t,root+24,0.7);
+    if(i===0 && b%8===0) hoover(t,root);
+    if(i===0||i===10) sub(t,root,STEP*1,0.4);
+    for(const nt of ACID[(bar+(sec===9?3:0))%8]) if(nt[0]===i) acid(t,nt[1],nt[2]||0,bar%4,sec===9?0.85:0.65,sec===9);
+    if((bar%4)===3 && i>=12){ const v=0.22+0.30*(i-12)/3; snare(t,v); snare(t+STEP*0.5,v*0.8); }
+  } else if(build){
+    const st=sec===1?4:(sec===4?24:48), inB=bar-st;
+    const chb2=CHORDS[bar%4];
+    const lastBar=inB===7, halfBar=inB>=6;
+    if(i===0&&inB===0){ revCrash(t,SPB*2); superPad(t,chb2,32*STEP); }
+    if(i===0&&inB%2===0&&inB>0&&inB<6) superPad(t,chb2,32*STEP);
+    if(!lastBar||i<12){
+      if(i%4===0) kick(t,0.9);
+      if(i%2===0) hat(t,inB>=4&&i%4===2,0.7,0.20);
+      if(i===2||i===10) sub(t,root,STEP*2,0.5);
+    }
+    if(inB<6 && i%2===0) arp(t, chb2[(i/2)%4]+12+inB*2, 0.24, false);
+    if(inB>=2 && inB<6){
+      const seq=[0,1,2,1,0,2,3,2];
+      if(i%2===0) anthem(t, chb2[seq[i/2]%4]+12, i%4===0?1.0:0.65);
+      if(i===6||i===14) perc(t,root+7);
+      if(i===8) revCrash(t,SPB);
+    }
+    if(inB>=2){ if(i>=12){ const v=0.25+0.45*(i-12)/3; snare(t,v); snare(t+STEP*0.5,v*0.8); if(halfBar){ snare(t+STEP*0.25,v*0.7); snare(t+STEP*0.75,v*0.7); } } else { snare(t,0.4); if(i===4||i===12) clap(t,0.4); } }
+    if(halfBar && i%2===1) growl(t, root-12, STEP*1.8, 0.7);
+    if(inB===3 && i===0) slide(t, root+24, root+48, STEP*14, 0.85);
+    if(inB===3 && i===0) riser(t,16*STEP);
+    if(inB===4 && i===0) uplift(t, 64*STEP, root);
+    if(inB===6 && i===0) riser(t,32*STEP);
+    if(inB>=4 && i%4===3) bubble(t, root+36+inB*2);
+  } else if(requiem){
+    // KELP REQUIEM (written for this track): bells over a root drone.
+    const ch=CHORDS[Math.floor((b-16)/2)%4];
+    if(i===0) sub(t,root,STEP*16,0.45);
+    if(i===0||i===6) bell(t,ch[0]+12);
+    if(i===10) bell(t,ch[1]+12);
+    if(i===3) bell(t,ch[2]+24);
+    if(i===12) bell(t,ch[3]+24);
+    if(i===14 && b%2===1) bell(t,ch[0]+24);
+    if(i%4===2) arp(t, root+24+ARPS[1][i], 0.22, false);
+    if(i%4===1) bubble(t, ch[(i/4|0)%4]+24);
+    if(i%2===1) shaker(t,0.35,(i%4<2?0.4:-0.4));
+    if(i===8 && b%2===0) slide(t, root+12, root+38, STEP*6, 0.85);
+    if(b===23 && i>=8 && i%2===0) snare(t,0.15+0.20*(i-8)/7);
+    if(b%2===0 && i===12) perc(t,root+19);
+    for(const nt of ACID[(bar+2)%8]) if(nt[0]===i && nt[2]) acid(t,nt[1],0,bar%4,0.30,false);
+  } else if(dub){
+    const stopBar=(b===38);
+    if(i===0 && !stopBar){ kick(t); sub(t,root,STEP*8,0.55); }
+    if(i===0 && stopBar) revCrash(t,SPB);
+    if(i===8 && !stopBar){ snare(t,1.0); clap(t,0.8); }
+    if(i%4===2) hat(t,i===14,0.8,0.40);
+    if(i%2===1) shaker(t,0.35,-0.40);
+    if(i%8===4) perc(t,root+12);
+    if(b>=38 && i%4===2) yoi(t,root-12+(i===6?3:0),STEP*3,0.8);
+    if(stopBar && i%2===0) bubble(t, root+36+MOTIF[(i/2)%5]);
+  } else if(leadSec){
+    if(i%4===0) kick(t,0.95);
+    if(i===2||i===10) sub(t,root,STEP*2,0.55);
+    if(i%2===1) rollBass(t,root+(BOCT[i]||0),0.6);
+    if(i%2===0) hat(t,i===6||i===14,0.7,(i%4?0.40:-0.40));
+    if(i%4===2) hat(t,true,0.40,0.0);
+    if(i===0||i===10) sub(t,root,STEP*2,0.50);
+    for(const nt of MELO[bar%4]) if(nt[0]===i){
+      const nn=root+24+nt[1], L=nt[2]||1, V=(L>=3)?0.20:0.14;
+      lead(t,nn,V,L);
+      lead(t,nn-3,V*0.45,L); // diatonic third below: instant duet, still in key
+      if(L>=3) lead(t+STEP*3,nn,V*0.30,1); // canon ghost answering the hold
+    }
+    if(i%2===0) arp(t, root+24+ARPS[0][i], 0.26, false);
+    if(i===8) revCrash(t,SPB);
+  } else if(sec===0){
+    if(i%4===0) kick(t,0.8);
+    if(i%2===0) hat(t,false,0.5,0.25);
+    if(i===2||i===10) sub(t,root,STEP*2,0.4);
+    if(i%2===0){ const an=ARPS[0][i]; if(an>=0) arp(t, root+24+an, 0.22, false); }
+    if(bar%2===0 && i%2===0 && i<10) bell(t, root+24+MOTIF[(i/2)%5]);
+    if(i===0) sub(t,root,STEP*4,0.4);
+  } else if(sec===10){
+    if(i%4===0) kick(t,0.5);
+    downlift(t,STEP*2);
+    if(i%2===0){ const an=ARPS[2][i]; if(an>=0) arp(t, root+12+an, 0.28, false); }
+  }
+  const SEC_END = b===3||b===7||b===15||b===23||b===27||b===35||b===39||b===47||b===51||b===59;
+  if(SEC_END && i>=12 && (sec===0||sec===7)){
+    const fv=0.25+0.40*(i-12)/3; snare(t,fv); if(i%2===0) snare(t+STEP*0.5,fv*0.8);
+  }
+  if(SEC_END && i>=12 && (sec===3||sec===6)){ if(i%2===0) perc(t,root+19); if(i===12) revCrash(t,SPB); }
+  if(!full && build) for(const nt of ACID[bar%8]) if(nt[0]===i) acid(t,nt[1],nt[2]||0,bar%4,0.5,false);
+}
+
+let step=0,nextT=0,t0=0;
+function sched(){
+  while(nextT < ac.currentTime+0.12){
+    const sw=(step%2)? STEP*SWING : 0;
+    scheduleStep(step, nextT+sw);
+    nextT += STEP;
+    step=(step+1)%(TOTAL*16);
+  }
+}
+
+
+/* ==================================================================
+   FRAME
+   ================================================================== */
+const vis = {int:0.3, ramp:0, half:0, brk:0, fin:0};
+let lastSect=-1, flashT=-10, started=false;
+
+function targets(bp){
+  const bar=Math.floor(bp/4), sec=sectOf(bar);
+  switch(sec){
+    case 0: return [0.25,0,0,0];
+    case 1: case 4: case 8: {
+      const st = sec===1?4:(sec===4?24:48);
+      const prog = clamp((bp-st*4)/16,0,1);
+      return [0.30+0.50*prog, prog, 0, 0];
+    }
+    case 2: case 5: case 9: return [1,0,0,0];
+    case 3: return [0.18,0,0,1];
+    case 6: return [0.80,0,1,0];
+    case 7: return [0.65,0,0,0];
+    case 10: return [0.20,0,0,0];
+  }
+  return [0.30,0,0,0];
+}
+function drumEnv(bp){
+  const s = ((Math.floor(bp*4)%(TOTAL*16))+(TOTAL*16))%(TOTAL*16);
+  const bar=Math.floor(s/16), i=s%16, sec=sectOf(bar);
+  const f = bp*4-Math.floor(bp*4);
+  let ke=0, se=0;
+  const isDrop = sec===2||sec===5||sec===9;
+  if(isDrop){
+    if(i%4===0) ke=Math.exp(-f*5); // four-on-floor pump
+    if(i===4||i===12) se=Math.exp(-f*8);
+  } else if(sec===6){
+    if(i===0) ke=Math.exp(-f*5);
+    if(i===8) se=Math.exp(-f*7);
+  } else if(sec===7){
+    if(i===0||i===10) ke=Math.exp(-f*6);
+    if(i===4||i===12) se=Math.exp(-f*8)*0.8;
+  } else if(sec===1||sec===4||sec===8){
+    const st = sec===1?4:(sec===4?24:48);
+    if(bar-st>=2) se=Math.exp(-f*9)*0.6;
+  }
+  return [ke,se,sec];
+}
+
+let fbTex=null, fbDepth=null, fbo=null, postOK=false;
+function initFBO(){
+  if(fbo){ gl.deleteFramebuffer(fbo); gl.deleteTexture(fbTex); gl.deleteRenderbuffer(fbDepth); }
+  fbTex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D,fbTex);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,cv.width,cv.height,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  fbDepth = gl.createRenderbuffer();
+  gl.bindRenderbuffer(gl.RENDERBUFFER,fbDepth);
+  gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,cv.width,cv.height);
+  fbo = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,fbTex,0);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,fbDepth);
+  const st = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+  postOK = (st === gl.FRAMEBUFFER_COMPLETE);
+  if(!postOK) document.getElementById('hud').textContent = 'FBO INCOMPLETE '+st+' — drawing direct';
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+}
+function resize(){
+  const dpr = Math.min(window.devicePixelRatio||1, 1.5);
+  cv.width  = Math.floor(innerWidth*dpr);
+  cv.height = Math.floor(innerHeight*dpr);
+  gl.viewport(0,0,cv.width,cv.height);
+  initFBO();
+}
+addEventListener('resize',resize);
+resize();
+
+const hud = document.getElementById('hud');
+const bigEl = document.getElementById('big');
+const sectEl = document.getElementById('sect');
+const barEl = document.getElementById('bar');
+let drawCount = 0;
+let exposure = 1.0;
+let camR=4.60, camY=1.45, camTY=0.62, camX=0.0;
+addEventListener('keydown', e => {
+  if(e.key==='ArrowUp')   exposure = Math.min(2.4, exposure+0.08);
+  if(e.key==='ArrowDown') exposure = Math.max(0.30, exposure-0.08);
+});
+
+function frame(){
+  const t = performance.now()/1000;
+  const now = started ? ac.currentTime : t;
+  const bp  = started ? Math.max(0,(now-t0)/SPB) : t*(BPM/60)%(TOTAL*4);
+  const de  = drumEnv(bp);
+  const ke  = de[0], se = de[1], sec = de[2];
+  const tg  = targets(bp);
+  vis.int  += (tg[0]-vis.int)*0.08;
+  vis.ramp += (tg[1]-vis.ramp)*0.08;
+  vis.half += (tg[2]-vis.half)*0.05;
+  vis.brk  += (tg[3]-vis.brk)*0.05;
+  vis.fin  += ((sec===9?1:0)-vis.fin)*0.08;
+
+  if(sec!==lastSect){
+    lastSect = sec;
+    flashT = t;
+    bigEl.textContent = SECT_NAME[sec];
+    if(sec===2||sec===5||sec===9){
+      GAME.stuntF=GAME.stuntT=GAME.stuntS=1.6;
+      GAME.hype=Math.min(1.6,GAME.hype+0.30);
+      GAME.shake=Math.min(1.5,(GAME.shake||0)+0.9);
+      GAME.stuntFlash=1.0; stuntSfx('ALL');
+    }
+    else if(sec===7){ GAME.stuntF=1.6; GAME.hype=Math.min(1.6,GAME.hype+0.25); GAME.stuntFlash=1.0; stuntSfx('F'); }
+    else if(sec===6){ GAME.stuntT=1.6; GAME.hype=Math.min(1.6,GAME.hype+0.20); stuntSfx('T'); }
+  }
+  sectEl.textContent = SECT_NAME[sec];
+  barEl.textContent  = 'BAR '+(((Math.floor(bp/4))%TOTAL)+1)+'/64 · '+bp.toFixed(1)+' BEATS';
+  GAME.bpNow=bp;
+  GAME.burst*=0.94; GAME.stuntF*=0.955; GAME.stuntT*=0.955; GAME.stuntS*=0.955;
+  GAME.shake*=0.90; GAME.stuntFlash*=0.88;
+  hud.textContent = 'HYPE '+GAME.hype.toFixed(2)+' · draws '+drawCount+' · glow '+exposure.toFixed(2)+'\nF:'+GAME.moveF+' T:'+GAME.moveT+' S:'+GAME.moveS+'\nTAP dancer=stunt · 2×TAP=burst';
+  const scoreEl=document.getElementById('score');
+  if(scoreEl){
+    const age=t-GAME.ratingT;
+    const rc=GAME.rating==='PERFECT'?'#7CFC00':(GAME.rating==='GREAT'?'#35e0ff':(GAME.rating==='GOOD'?'#ffe95e':'#ff5f8f'));
+    scoreEl.innerHTML='SCORE '+GAME.score+'<br>COMBO '+GAME.combo+(GAME.maxCombo?'  BEST '+GAME.maxCombo:'')+
+      (age<1.2&&GAME.rating?'<br><span class="rate" style="color:'+rc+'">'+GAME.rating+'</span>':'');
+  }
+  const flash = Math.exp(-(t-flashT)*6);
+  const E = vis.int;
+  const E2 = Math.min(1.5, E + ke*0.45 + (GAME.shake||0)*0.35 + GAME.burst*0.3); // rave pump
+  const partyHue = fract(t*0.02 + bp*0.01);
+
+  /* ---- camera: trippy but legible. AXO lead gets the close-ups,
+     OCT co-star gets features, wide holds the trio together. ---- */
+  const aspect = cv.width/cv.height;
+  const fit = Math.max(1.0, Math.min(1.62/aspect, 1.65)); // cap dolly: portrait widens lens instead of fogging out
+  const squeeze = clamp(aspect/1.40, 0.58, 1.0); // compress lateral staging on narrow screens
+  const SHOTS = [
+    [4.60,1.45,0.62,0.00],   // 0 wide trio (room to breathe)
+    [3.30,1.00,0.48,0.08],   // 1 FROG HERO (medium, whole body in frame)
+    [4.20,2.00,0.55,0.12],   // 2 high crane (takes in venue + crowd)
+    [3.15,0.95,0.44,0.45],   // 3 OCT FEATURE (back in the pit)
+    [3.00,0.90,0.44,0.05]    // 4 AXO PUSH (sweaty front-row)
+  ];
+  let shotIdx;
+  const bar = Math.floor(bp/4);
+  if(sec===0){ shotIdx = 0; } // INTRO: clean wide, no distortion yet
+  else if(sec===5||sec===9){ shotIdx = (Math.floor(bp/8)%2===0)?4:3; } // lead + co-star trade 8s
+  else if(sec===2){ shotIdx = (Math.floor(bp/8)%2===0)?1:0; }
+  else if(sec===6){ shotIdx = 0; }
+  else { shotIdx = [0,1,0,3][bar%4]; }
+  const want = SHOTS[shotIdx];
+  camR += (want[0]-camR)*0.12; camY += (want[1]-camY)*0.12;
+  camTY+= (want[2]-camTY)*0.08; camX+= (want[3]-camX)*0.08;
+  const tripC = sstep(0.35, 0.9, E);
+  const camA = 0.20*Math.sin(t*0.09) + camX*squeeze + 0.008*Math.sin(t*0.23) + 0.03*Math.sin(t*0.23+1.7)*E*tripC;
+  const camD = (camR + 0.10*E)*fit; // drops widen slightly instead of punching in
+  const shakeAmp = ke*0.06*(0.3+E) + (GAME.shake||0)*0.10 + vis.ramp*0.03;
+  const eye = [Math.sin(camA)*camD + Math.sin(t*47.0)*shakeAmp*0.35,
+               camY - 0.04*E + 0.04*ke + Math.sin(t*53.0)*shakeAmp*0.25,
+               Math.cos(camA)*camD];
+  let focusX = (shotIdx===3) ? 0.55 : (shotIdx===1||shotIdx===4 ? 0.12 : 0.0);
+  if(GAME.camFocus===0) focusX=-0.70; else if(GAME.camFocus===1) focusX=0.05;
+  else if(GAME.camFocus===2) focusX=0.60; else focusX=0.0;
+  const tgtX = focusX*squeeze;
+  const tgt = [tgtX, camTY + 0.03*E, (shotIdx===3)?0.12:-0.05];
+  const roll = (0.022*Math.sin(t*0.23) + 0.020*E*Math.sin(bp*Math.PI*0.25)) * (0.55+0.45*tripC);
+  const up = [Math.sin(roll), Math.cos(roll), 0];
+  const portraitBoost = aspect < 1.0 ? (1/Math.max(aspect,0.45)-1)*15 : 0; // +~12deg at 9:16 keeps trio framed
+  const ultraCut = aspect > 2.1 ? Math.min(8,(aspect-2.1)*7) : 0;
+  const fov = (54 + 2*E + 1.0*E*tripC*Math.sin(t*0.4) + portraitBoost - ultraCut) * Math.PI/180; // wide lens, breathes out not in
+  const VP = mul(persp(fov, aspect, 0.05, 60), lookAt(eye, tgt, up));
+
+  /* ---- pass A: procedural sky/haze ---- */
+  gl.bindFramebuffer(gl.FRAMEBUFFER, postOK?fbo:null);
+  gl.viewport(0,0,cv.width,cv.height);
+  gl.disable(gl.DEPTH_TEST);
+  gl.disable(gl.BLEND);
+  gl.depthMask(true);
+  gl.clearColor(0.02,0,0.05,1);
+  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  gl.depthMask(false);
+  gl.useProgram(pb);
+  gl.bindBuffer(gl.ARRAY_BUFFER,quadBuf);
+  const aP = gl.getAttribLocation(pb,'aP');
+  gl.enableVertexAttribArray(aP);
+  gl.vertexAttribPointer(aP,2,gl.FLOAT,false,0,0);
+  gl.uniform2f(ub.uRes,cv.width,cv.height);
+  gl.uniform1f(ub.uT,t);
+  gl.uniform1f(ub.uKick,ke);
+  gl.uniform1f(ub.uInt,E);
+  gl.uniform1f(ub.uBeat,bp);
+  gl.uniform1f(ub.uFinal,vis.fin);
+  gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+
+  /* ---- pass B: meshes ---- */
+  gl.enable(gl.DEPTH_TEST);
+  gl.depthFunc(gl.LEQUAL);
+  gl.depthMask(true);
+  gl.disable(gl.CULL_FACE);
+  gl.useProgram(pm);
+  bound = null;
+  drawCount = 0;
+  gl.uniformMatrix4fv(um.uVP,false,VP);
+  gl.uniform3f(um.uCam, eye[0], eye[1], eye[2]);
+  gl.uniform1f(um.uT,t);
+
+  drawVenue(t,E,ke,sec,partyHue);
+  drawProps(t,E,ke,partyHue);
+  drawVents(t,bp,E2,ke,sec,partyHue);
+  drawCrowd(t,E,ke,bp,partyHue);
+  drawCrab(bp,E,ke,se,E);
+  drawAxolotl(bp,E,ke,se);
+  drawOctopus(bp,E,ke,se);
+
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE,gl.ONE);
+  gl.depthMask(false);
+  drawLasers(t,E2,partyHue,sec);
+  drawPyro(t,bp,E2,sec);
+  drawSpots(t,bp,E2);
+  drawRings(bp,E2,ke);
+  drawConfetti(t,E2,partyHue);
+
+  /* ---- pass C: print ---- */
+  if(postOK){
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+    gl.viewport(0,0,cv.width,cv.height);
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.BLEND);
+    gl.useProgram(pf);
+    gl.bindBuffer(gl.ARRAY_BUFFER,quadBuf);
+    gl.enableVertexAttribArray(A_FX);
+    gl.vertexAttribPointer(A_FX,2,gl.FLOAT,false,0,0);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D,fbTex);
+    gl.uniform1i(uf.uTex,0);
+    gl.uniform2f(uf.uRes,cv.width,cv.height);
+    gl.uniform1f(uf.uT,t);
+    gl.uniform1f(uf.uKick,ke);
+    const spinning = (GAME.moveF==='SPIN') ? 0.65*E : 0.0;
+    const jumping = Math.exp(-fract(bp*0.5)*4.0)*E*0.5;
+    const tripG = sstep(0.35, 0.9, E);
+    const blurAmt = Math.min(1.4, 0.32 + (ke*0.9 + spinning + jumping + GAME.burst*0.9 + GAME.stuntF*0.8 + vis.ramp*0.25) * tripG);
+    gl.uniform1f(uf.uFlash, flash*0.55 + ke*0.35*E + (GAME.stuntFlash||0)*0.5 + ((sec===9 && fract(bp*2.0)<0.10)?0.70:0.0));
+    gl.uniform1f(uf.uExp,exposure*(1+ke*0.22*E+(GAME.shake||0)*0.18));
+    gl.uniform1f(uf.uBlur,blurAmt);
+    gl.uniform1f(uf.uBeat,bp);
+    gl.uniform1f(uf.uInt,E);
+    gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+  }
+
+  requestAnimationFrame(frame);
+}
+
+/* ---------------- boot on click ---------------- */
+document.getElementById('ov').addEventListener('click',()=>{
+  document.getElementById('ov').remove();
+  ac = new (window.AudioContext||window.webkitAudioContext)();
+  const comp=ac.createDynamicsCompressor();
+  comp.threshold.value=-11; comp.ratio.value=2.0; comp.attack.value=0.006; comp.release.value=0.20;
+  const lim=ac.createDynamicsCompressor();
+  lim.threshold.value=-3.0; lim.ratio.value=12; lim.attack.value=0.002; lim.release.value=0.09;
+  const clip=ac.createWaveShaper();
+  softCurve=new Float32Array(1024);
+  for(let i=0;i<1024;i++){ const x=i/512-1; softCurve[i]=Math.tanh(2.2*x)/Math.tanh(2.2); }
+  clip.curve=softCurve; clip.oversample='4x';
+  const drive=ac.createGain(); drive.gain.value=1.55;
+  const trim=ac.createGain(); trim.gain.value=0.70;
+  const tilt=ac.createBiquadFilter(); tilt.type='highshelf'; tilt.frequency.value=5200; tilt.gain.value=3.0;
+  const lowShelf=ac.createBiquadFilter(); lowShelf.type='lowshelf'; lowShelf.frequency.value=95; lowShelf.gain.value=2.0;
+  mFilt=ac.createBiquadFilter(); mFilt.type='lowpass'; mFilt.frequency.value=15000; mFilt.Q.value=0.8;
+  out=ac.createGain(); out.gain.value=0.90;
+  out.connect(mFilt); mFilt.connect(tilt); tilt.connect(lowShelf);
+  lowShelf.connect(drive); drive.connect(clip); clip.connect(trim);
+  trim.connect(comp); comp.connect(lim); lim.connect(ac.destination);
+  drumBus=ac.createGain(); drumBus.gain.value=0.95; drumBus.connect(out);
+  musicBus=ac.createGain(); musicBus.gain.value=0.88;
+  duckGain=ac.createGain(); duckGain.gain.value=1.0;
+  musicBus.connect(duckGain); duckGain.connect(out);
+  bassBus=ac.createGain(); bassBus.gain.value=0.95;
+  bassHP=ac.createBiquadFilter(); bassHP.type='highpass'; bassHP.frequency.value=34; bassHP.Q.value=0.9;
+  bassBus.connect(bassHP); bassHP.connect(out);
+  buildNoise();
+  shaperCurve=new Float32Array(257);
+  for(let i=0;i<257;i++) shaperCurve[i]=Math.tanh(3*(i/128-1));
+  delayL=ac.createDelay(1); delayR=ac.createDelay(1);
+  delayL.delayTime.value=SPB*0.75; delayR.delayTime.value=SPB*0.75;
+  const df=ac.createBiquadFilter(); df.type='lowpass'; df.frequency.value=2400;
+  const fb=ac.createGain(); fb.gain.value=0.42;
+  dSend=ac.createGain(); dSend.gain.value=1.0;
+  if(ac.createStereoPanner){
+    const panL=ac.createStereoPanner(), panR=ac.createStereoPanner();
+    panL.pan.value=-0.75; panR.pan.value=0.75;
+    dSend.connect(delayL);
+    delayL.connect(panL); panL.connect(out);
+    delayL.connect(delayR);
+    delayR.connect(panR); panR.connect(out);
+    delayR.connect(df); df.connect(fb); fb.connect(delayL);
+  }else{
+    dSend.connect(delayL); delayL.connect(out);
+    delayL.connect(df); df.connect(fb); fb.connect(delayL);
+  }
+  revBus=ac.createGain(); revBus.gain.value=1.0;
+  const conv=ac.createConvolver();
+  const irLen=Math.floor(ac.sampleRate*1.8);
+  const ir=ac.createBuffer(2,irLen,ac.sampleRate);
+  for(let ch=0;ch<2;ch++){ const dd=ir.getChannelData(ch); for(let ii=0;ii<irLen;ii++) dd[ii]=(Math.random()*2-1)*Math.pow(1-ii/irLen,2.6); }
+  conv.buffer=ir;
+  const wet=ac.createGain(); wet.gain.value=0.33;
+  revBus.connect(conv); conv.connect(wet); wet.connect(out);
+  started=true;
+  t0=nextT=ac.currentTime+0.15;
+  setInterval(sched,25);
+});
+
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
